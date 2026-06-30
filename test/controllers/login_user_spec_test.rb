@@ -1,0 +1,217 @@
+# frozen_string_literal: true
+
+# Spec-Tests (auskommentiert) — Vorhaben 5, Controller-/Integrations-Schicht.
+# Aktiviert schrittweise: Reset (§3, Schritt 5), Reset-Härtung (§5, Schritte
+# 6–7), Login-Backoff (§4 d, Schritt 8), Nudge-Vorrang-Leiter (§4, Schritt 16),
+# Passkeys (§6, Schritte 12/14), Invite-Annahme (§7, Schritt 22),
+# Externe-Vermietung (§8, Schritt 23). Bis dahin inert. Die WebAuthn-Zeremonien
+# werden über gestubbte RelyingParty-Nahtstellen geprüft (kein echter
+# Authenticator).
+#
+# require "test_helper"
+#
+# class LoginUserSpecTest < ActionDispatch::IntegrationTest
+#   # --- Schritt 5: Passwort-Reset (§3) ---------------------------------------
+#
+#   test "the login form links to the password reset" do
+#     get new_session_path
+#     assert_select "a[href=?]", new_password_reset_path
+#   end
+#
+#   test "requesting a reset for an existing account sends exactly one mail" do
+#     user = create(:user, email: "reset@example.com")
+#     assert_difference -> { ActionMailer::Base.deliveries.size }, 1 do
+#       post password_reset_path, params: { password_reset: { login: user.email } }
+#     end
+#   end
+#
+#   test "requesting a reset never reveals whether the account exists" do
+#     post password_reset_path, params: { password_reset: { login: "nobody@example.com" } }
+#     existing = @response.body
+#
+#     user = create(:user, email: "real@example.com")
+#     post password_reset_path, params: { password_reset: { login: user.email } }
+#
+#     assert_response :success
+#     assert_equal existing, @response.body
+#   end
+#
+#   test "completing a reset logs the user in and leaves other sessions intact" do
+#     user = create(:user)
+#     other = user.sessions.create!(user_agent: "other", ip_address: "10.0.0.1")
+#     token = user.generate_token_for(:password_reset)
+#
+#     patch password_reset_path, params: { token: token, password_reset: {
+#       password: "a fresh long passphrase", password_confirmation: "a fresh long passphrase"
+#     } }
+#
+#     assert_redirected_to root_path
+#     get root_path
+#     assert_response :success                       # eingeloggt
+#     assert Session.exists?(other.id)               # andere Sessions bleiben
+#   end
+#
+#   # --- Schritt 6: Reset-Formular-Härtung (§5) -------------------------------
+#
+#   test "a filled honeypot silently drops the request without sending mail" do
+#     create(:user, email: "victim@example.com")
+#     assert_no_difference -> { ActionMailer::Base.deliveries.size } do
+#       post password_reset_path, params: {
+#         password_reset: { login: "victim@example.com" }, nickname: "i am a bot"
+#       }
+#     end
+#     assert_response :success                       # identisch zum Erfolgsfall
+#   end
+#
+#   test "submitting faster than the dwell threshold silently drops the request" do
+#     create(:user, email: "victim@example.com")
+#     stamp = AntibotToken.sign(Time.current)        # eben erst gerendert
+#     assert_no_difference -> { ActionMailer::Base.deliveries.size } do
+#       post password_reset_path, params: {
+#         password_reset: { login: "victim@example.com" }, rendered_at: stamp
+#       }
+#     end
+#     assert_response :success
+#   end
+#
+#   # --- Schritt 7: Missbrauchs-Zähler + Admin-Alarm (§5) ---------------------
+#
+#   test "persistent abuse triggers a single throttled admin alert" do
+#     Rails.application.credentials.stubs(:admin).returns(OpenStruct.new(alert_email: "admin@example.com"))
+#     AbuseMonitor.any_instance.stubs(:threshold).returns(2)
+#
+#     3.times { post password_reset_path, params: { password_reset: { login: "x" }, nickname: "bot" } }
+#
+#     alerts = ActionMailer::Base.deliveries.select { |m| m.to == [ "admin@example.com" ] }
+#     assert_equal 1, alerts.size                    # gedrosselt: 1/Stunde
+#   end
+#
+#   # --- Schritt 8: Login-Brute-Force-Backoff (§4 d) --------------------------
+#   # Im Test ist der Cache :null_store -> der Backoff wird mit einem echten
+#   # MemoryStore geprüft; die Zurückweisung erfolgt vor der bcrypt-Prüfung.
+#
+#   test "the backoff curve stays under a second around ten attempts" do
+#     assert_operator LoginThrottle.backoff(10), :<, 1.0
+#     assert_operator LoginThrottle.backoff(50), :>, LoginThrottle.backoff(10)
+#   end
+#
+#   test "a too-soon retry is rejected without checking the password" do
+#     with_memory_cache do
+#       user = create(:user, password: "correct horse battery")
+#       6.times { post session_path, params: { name: user.name, password: "wrong" } }
+#       User.any_instance.expects(:authenticate).never
+#       post session_path, params: { name: user.name, password: "correct horse battery" }
+#
+#       assert_response :too_many_requests
+#     end
+#   end
+#
+#   # --- Schritt 16: Nudge-Vorrang-Leiter (§4) --------------------------------
+#
+#   test "a password login overdue for a passkey nudge shows the passkey suggestion" do
+#     user = create(:user, password: "correct horse battery", last_passkey_nudge_at: nil)
+#     post session_path, params: { name: user.name, password: "correct horse battery" }
+#
+#     assert_redirected_to passkey_nudge_path
+#   end
+#
+#   test "a recently nudged login with a weak password shows the password advice" do
+#     user = create(:user, password: "weakpass", last_passkey_nudge_at: 1.day.ago,
+#                          last_weak_pw_notice_at: nil)
+#     post session_path, params: { name: user.name, password: "weakpass" }
+#
+#     assert_redirected_to password_advice_path
+#   end
+#
+#   test "a recently nudged login with a strong password goes straight to the calendar" do
+#     user = create(:user, password: "correct horse battery", last_passkey_nudge_at: 1.day.ago)
+#     post session_path, params: { name: user.name, password: "correct horse battery" }
+#
+#     assert_redirected_to root_path
+#   end
+#
+#   # --- Schritte 12/14: Passkeys (§6) ----------------------------------------
+#
+#   test "registration options exclude already-registered credentials" do
+#     user = login_as_user
+#     create(:credential, user: user, external_id: "existing")
+#     post passkey_registration_options_path
+#
+#     assert_response :success
+#     assert_includes @response.parsed_body["excludeCredentials"].to_s, "existing"
+#   end
+#
+#   test "a verified registration stores a credential for the user" do
+#     user = login_as_user
+#     fake = stub(id: "new-cred", public_key: "pk", sign_count: 0)
+#     WebAuthn::Credential.stubs(:from_create).returns(stub(verify: true, response: fake))
+#
+#     assert_difference -> { user.credentials.count }, 1 do
+#       post passkey_registration_path, params: { credential: "{}", nickname: "iPhone Stefan" }
+#     end
+#   end
+#
+#   test "a verified passwordless assertion starts a session" do
+#     user = create(:user, webauthn_id: "handle")
+#     create(:credential, user: user, external_id: "cred-1")
+#     WebAuthn::Credential.stubs(:from_get).returns(stub(verify: true, id: "cred-1", sign_count: 1))
+#
+#     post passkey_session_path, params: { credential: "{}" }
+#     assert_redirected_to root_path
+#   end
+#
+#   test "the shared account cannot register passkeys" do
+#     login_as_user(role: :shared_account, name: "Haus", email: "haus@example.com")
+#     post passkey_registration_options_path
+#
+#     assert_redirected_to root_path
+#   end
+#
+#   # --- Schritt 22: Invite-Annahme (§7) --------------------------------------
+#
+#   test "accepting an invitation sets the password and logs the guest in" do
+#     owner = create(:user, role: :owner)
+#     external = ExternalInvitation.create(owner: owner, name: "Gast", email: "gast@example.com", telefon: "")
+#     token = external.generate_token_for(:invite)
+#
+#     patch invitation_path, params: { token: token, invitation: {
+#       password: "the guests own passphrase", password_confirmation: "the guests own passphrase"
+#     } }
+#
+#     assert_redirected_to root_path
+#     get root_path
+#     assert_response :success                       # direkt eingeloggt
+#   end
+#
+#   # --- Schritt 23: Externe-Vermietung im Reservationsformular (§8) ----------
+#
+#   test "the guest section only appears for the external-use reservation type" do
+#     login_as_owner
+#     get new_reservation_path(type_of_reservation: Reservation::EXTERNE_NUTZUNG)
+#     assert_select "[data-controller~=guest-picker]"
+#   end
+#
+#   test "booking external use for a new guest creates the external and sends an invite" do
+#     owner = login_as_owner
+#     assert_difference [ -> { User.count }, -> { Reservation.count }, -> { ActionMailer::Base.deliveries.size } ], 1 do
+#       post reservations_path, params: { reservation: {
+#         start: "2026-08-01T14:00", finish: "2026-08-03T11:00",
+#         type_of_reservation: Reservation::EXTERNE_NUTZUNG, is_exclusive: true
+#       }, guest: { name: "Familie Neu", email: "neu@example.com", telefon: "079 222 33 44" } }
+#     end
+#     assert_response :redirect
+#     assert Reservation.last.user.external?
+#   end
+#
+#   test "a duplicate guest email is reported with the existing guest's name" do
+#     owner = login_as_owner
+#     create(:external, name: "Familie Meier", email: "meier@example.com", responsible_user: owner)
+#     post reservations_path, params: { reservation: {
+#       start: "2026-08-01T14:00", finish: "2026-08-03T11:00",
+#       type_of_reservation: Reservation::EXTERNE_NUTZUNG, is_exclusive: true
+#     }, guest: { name: "Wer Anders", email: "meier@example.com", telefon: "" } }
+#
+#     assert_response :unprocessable_entity
+#     assert_match "bereits Gast-User Familie Meier zugeordnet", @response.body
+#   end
+# end
