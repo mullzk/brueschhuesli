@@ -19,6 +19,9 @@ Rails.application.configure do
   config.logger = ActiveSupport::TaggedLogging.logger($stdout)
   config.log_level = ENV.fetch("RAILS_LOG_LEVEL", "info")
 
+  # backoff / abuse counters need a store shared across workers
+  config.cache_store = :file_store, Rails.root.join("tmp/cache")
+
   # SMTP settings come from credentials (config/initializers/smtp.rb); the
   # link host is taken from the request at runtime (Current.request_host).
   config.action_mailer.delivery_method = :smtp
