@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 set :application, "brueschhuesli"
-set :repo_url, "git@github.com:mullzk/brueschhuesli.git"
+set :repo_url, "https://github.com/mullzk/brueschhuesli.git"
 set :linked_dirs, %w[log tmp/pids]
 set :keep_releases, 5
 
