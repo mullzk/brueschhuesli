@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - production
+  workflow_dispatch:
 
 jobs:
   test:
@@ -90,14 +91,14 @@ jobs:
         run: bin/erb_lint --lint-all
 
   deploy_integration:
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     uses: ./.github/workflows/deploy.yml
     with:
       stage: integration
     secrets: inherit
 
   deploy_production:
-    if: github.ref == 'refs/heads/production' && github.event_name == 'push'
+    if: github.ref == 'refs/heads/production' && github.event_name != 'pull_request'
     uses: ./.github/workflows/deploy.yml
     with:
       stage: production
