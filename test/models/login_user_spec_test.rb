@@ -44,39 +44,62 @@ class LoginUserModelSpecTest < ActiveSupport::TestCase
     assert_nil user.hashed_password
     assert_nil user.salt
   end
+
+  # --- Schritt 3: Reset-Token (§3) ------------------------------------------
+
+  test "a password reset token resolves back to its user" do
+    user = create(:user)
+    token = user.password_reset_token
+
+    assert_equal user, User.find_by_password_reset_token!(token)
+  end
+
+  test "a reset token is single-use: setting a new password invalidates it" do
+    user = create(:user)
+    token = user.password_reset_token
+    user.update!(password: "a brand new passphrase", password_confirmation: "a brand new passphrase")
+
+    assert_raises(ActiveSupport::MessageVerifier::InvalidSignature) do
+      User.find_by_password_reset_token!(token)
+    end
+  end
+
+  test "a reset token is still valid shortly before 15 minutes" do
+    user = create(:user)
+    token = user.password_reset_token
+
+    travel 14.minutes do
+      assert_equal user, User.find_by_password_reset_token!(token)
+    end
+  end
+
+  test "a reset token expires after 15 minutes" do
+    user = create(:user)
+    token = user.password_reset_token
+
+    travel 16.minutes do
+      assert_raises(ActiveSupport::MessageVerifier::InvalidSignature) do
+        User.find_by_password_reset_token!(token)
+      end
+    end
+  end
+
+  test "a legacy user without a bcrypt digest gets a working, single-use reset token" do
+    user = create(:user)
+    user.update_columns(password_digest: nil, salt: "s", hashed_password: User.legacy_hash("old secret", "s"))
+    token = user.password_reset_token
+
+    assert_equal user, User.find_by_password_reset_token!(token)
+
+    user.update!(password: "a brand new passphrase", password_confirmation: "a brand new passphrase")
+
+    assert_raises(ActiveSupport::MessageVerifier::InvalidSignature) do
+      User.find_by_password_reset_token!(token)
+    end
+  end
 end
 
 # class LoginUserModelSpecTest < ActiveSupport::TestCase
-#   # --- Schritt 3: Reset-Token (§3) ------------------------------------------
-#
-#   test "a password reset token resolves back to its user" do
-#     user = create(:user)
-#     token = user.generate_token_for(:password_reset)
-#
-#     assert_equal user, User.find_by_password_reset_token!(token)
-#   end
-#
-#   test "a reset token is single-use: setting a new password invalidates it" do
-#     user = create(:user)
-#     token = user.generate_token_for(:password_reset)
-#     user.update!(password: "a brand new passphrase", password_confirmation: "a brand new passphrase")
-#
-#     assert_raises(ActiveSupport::MessageVerifier::InvalidSignature) do
-#       User.find_by_password_reset_token!(token)
-#     end
-#   end
-#
-#   test "a reset token expires after 30 minutes" do
-#     user = create(:user)
-#     token = user.generate_token_for(:password_reset)
-#
-#     travel 31.minutes do
-#       assert_raises(ActiveSupport::MessageVerifier::InvalidSignature) do
-#         User.find_by_password_reset_token!(token)
-#       end
-#     end
-#   end
-#
 #   # --- Schritt 9: Schwaches-Passwort-Prädikat (§4 e) ------------------------
 #   # Misst den Klartext; nichts wird gespeichert.
 #
