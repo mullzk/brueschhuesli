@@ -23,7 +23,8 @@ Rails.application.configure do
   config.cache_store = :file_store, Rails.root.join("tmp/cache")
 
   # SMTP settings come from credentials (config/initializers/smtp.rb); the
-  # link host is taken from the request at runtime (Current.request_host).
+  # link host and protocol are taken from the request at runtime
+  # (ApplicationMailer#default_url_options).
   config.action_mailer.delivery_method = :smtp
   config.action_mailer.raise_delivery_errors = true
 

@@ -11,7 +11,6 @@ Rails.application.configure do
   config.action_dispatch.show_exceptions = :rescuable
   config.action_controller.allow_forgery_protection = false
   config.action_mailer.delivery_method = :test
-  config.action_mailer.default_url_options = { host: "example.com" }
   config.active_support.deprecation = :stderr
   config.i18n.raise_on_missing_translations = true
   config.action_controller.raise_on_missing_callback_actions = true

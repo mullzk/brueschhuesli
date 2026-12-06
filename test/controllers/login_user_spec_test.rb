@@ -53,6 +53,15 @@ end
 #     end
 #   end
 #
+#   test "the reset mail links back to the host and protocol of the request" do
+#     https!
+#     user = create(:user, email: "link@example.com")
+#     post password_reset_path, params: { password_reset: { login: user.email } }
+#
+#     link = ActionMailer::Base.deliveries.last.text_part.body.decoded[%r{https?://\S+}]
+#     assert_match %r{\Ahttps://www\.example\.com/password_reset/edit\?token=}, link
+#   end
+#
 #   test "requesting a reset never reveals whether the account exists" do
 #     post password_reset_path, params: { password_reset: { login: "nobody@example.com" } }
 #     existing = @response.body
