@@ -12,10 +12,10 @@ class PasswordsController < ApplicationController
       return render :edit, status: :unprocessable_content
     end
 
-    if @user.update(password_params.merge(has_to_change_password: false))
+    if @user.update(password_params)
       reset_other_sessions
       flash[:notice] = "Passwort geändert"
-      redirect_to users_path
+      redirect_to root_path
     else
       flash.now[:notice] = "Passwort konnte nicht geändert werden"
       render :edit, status: :unprocessable_content

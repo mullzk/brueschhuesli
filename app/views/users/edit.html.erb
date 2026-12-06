@@ -41,6 +41,7 @@
         <td class="legend">Bestätigen:</td>
         <td class="data"><%= form.password_field :password_confirmation, size: 40 %></td>
       </tr>
+      <tr><td></td><td class="data"><%= render "shared/passphrase_hint" %></td></tr>
     </table>
     <%= submit_tag "Benutzer Speichern", class: "submit" %>
     <% end %>

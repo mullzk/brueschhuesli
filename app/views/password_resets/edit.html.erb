@@ -1,0 +1,33 @@
+<div id="loginpage">
+  <% if @user.errors.any? %>
+    <div id="error_explanation">
+      <h2>Das Passwort konnte nicht gesetzt werden:</h2>
+      <ul>
+        <% @user.errors.full_messages.each do |message| %>
+          <li><%= message %></li>
+        <% end %>
+      </ul>
+    </div>
+  <% end %>
+
+  <fieldset>
+    <legend>Neues Passwort für <%= @user.name %></legend>
+    <%= form_with scope: :password_reset, url: password_reset_path, method: :patch do |form| %>
+      <%= hidden_field_tag :token, params[:token] %>
+      <%# Lets password managers store the new password under the right account. %>
+      <%= text_field_tag :username, @user.name, autocomplete: "username", readonly: true, hidden: true %>
+      <table class="reservation-detail">
+        <tr>
+          <td class="legend"><%= form.label :password, "Neues Passwort" %></td>
+          <td class="data"><%= form.password_field :password, size: 40, autocomplete: "new-password", required: true %></td>
+        </tr>
+        <tr>
+          <td class="legend"><%= form.label :password_confirmation, "Passwort bestätigen" %></td>
+          <td class="data"><%= form.password_field :password_confirmation, size: 40, autocomplete: "new-password", required: true %></td>
+        </tr>
+        <tr><td></td><td class="data"><%= render "shared/passphrase_hint" %></td></tr>
+      </table>
+      <%= form.submit "Passwort setzen" %>
+    <% end %>
+  </fieldset>
+</div>

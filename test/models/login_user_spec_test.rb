@@ -1,0 +1,167 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class LoginUserModelSpecTest < ActiveSupport::TestCase
+  test "a password shorter than 12 characters is rejected when set" do
+    user = build(:user, password: "short", password_confirmation: "short")
+
+    assert_not user.valid?
+    assert_includes user.errors[:password], "ist zu kurz (weniger als 12 Zeichen)"
+  end
+
+  test "a passphrase of at least 12 characters is accepted" do
+    user = build(:user, password: "correct horse battery", password_confirmation: "correct horse battery")
+
+    assert_predicate user, :valid?
+  end
+
+  test "leaving the password blank on update keeps the existing one" do
+    user = create(:user, password: "correct horse battery")
+    user.update!(telefon: "079 000 00 00")
+
+    assert user.authenticate("correct horse battery")
+  end
+
+  test "a short legacy password is still migrated to bcrypt on login" do
+    user = create(:user, name: "Legacy", password: "correct horse battery")
+    user.update_columns(password_digest: nil, salt: "s", hashed_password: User.legacy_hash("short", "s"))
+
+    assert_equal user, User.authenticate("Legacy", "short")
+
+    user.reload
+
+    assert user.authenticate("short")
+    assert_nil user.hashed_password
+    assert_nil user.salt
+  end
+
+  test "a password reset token resolves back to its user" do
+    user = create(:user)
+    token = user.password_reset_token
+
+    assert_equal user, User.find_by_password_reset_token!(token)
+  end
+
+  test "a reset token is single-use: setting a new password invalidates it" do
+    user = create(:user)
+    token = user.password_reset_token
+    user.update!(password: "a brand new passphrase", password_confirmation: "a brand new passphrase")
+
+    assert_raises(ActiveSupport::MessageVerifier::InvalidSignature) do
+      User.find_by_password_reset_token!(token)
+    end
+  end
+
+  test "a reset token is still valid shortly before 15 minutes" do
+    user = create(:user)
+    token = user.password_reset_token
+
+    travel 14.minutes do
+      assert_equal user, User.find_by_password_reset_token!(token)
+    end
+  end
+
+  test "a reset token expires after 15 minutes" do
+    user = create(:user)
+    token = user.password_reset_token
+
+    travel 16.minutes do
+      assert_raises(ActiveSupport::MessageVerifier::InvalidSignature) do
+        User.find_by_password_reset_token!(token)
+      end
+    end
+  end
+
+  test "a legacy user without a bcrypt digest gets a working, single-use reset token" do
+    user = create(:user)
+    user.update_columns(password_digest: nil, salt: "s", hashed_password: User.legacy_hash("old secret", "s"))
+    token = user.password_reset_token
+
+    assert_equal user, User.find_by_password_reset_token!(token)
+
+    user.update!(password: "a brand new passphrase", password_confirmation: "a brand new passphrase")
+
+    assert_raises(ActiveSupport::MessageVerifier::InvalidSignature) do
+      User.find_by_password_reset_token!(token)
+    end
+  end
+
+  test "a login resolves to the user by name" do
+    user = create(:user, name: "Anna Muster")
+
+    assert_equal user, User.find_by_login("Anna Muster")
+  end
+
+  test "a login resolves to the user by email" do
+    user = create(:user, email: "anna@example.com")
+
+    assert_equal user, User.find_by_login("anna@example.com")
+  end
+
+  test "a login ignores surrounding whitespace" do
+    user = create(:user, email: "anna@example.com")
+
+    assert_equal user, User.find_by_login("  anna@example.com \n")
+  end
+
+  test "an unknown login resolves to nobody" do
+    create(:user)
+
+    assert_nil User.find_by_login("nobody@example.com")
+  end
+
+  test "a blank or missing login resolves to nobody" do
+    create(:user)
+
+    assert_nil User.find_by_login("")
+    assert_nil User.find_by_login(nil)
+  end
+
+  test "a single failed login costs only a fraction of a second" do
+    assert_operator LoginThrottle.backoff(1), :<, 0.1.seconds
+  end
+
+  test "the backoff grows with every failure and stays under a second around ten" do
+    assert_operator LoginThrottle.backoff(10), :<, 1.second
+    assert_operator LoginThrottle.backoff(11), :>, LoginThrottle.backoff(10)
+    assert_operator LoginThrottle.backoff(50), :>, 5.seconds
+  end
+
+  test "the backoff is capped at one minute" do
+    assert_operator LoginThrottle.backoff(70), :<, 60.seconds
+    assert_equal 60.seconds, LoginThrottle.backoff(80)
+    assert_equal 60.seconds, LoginThrottle.backoff(10_000)
+  end
+
+  test "passwords of 7 or fewer characters are weak whatever their classes" do
+    assert PasswordStrength.weak?("Ab3$x!7")
+    assert PasswordStrength.weak?("aaaaaaa")
+  end
+
+  test "an 8 to 11 character password with at most two character classes is weak" do
+    assert PasswordStrength.weak?("abcdefgh")
+    assert PasswordStrength.weak?("abcdefg1")
+    assert PasswordStrength.weak?("abcdefghij1")
+  end
+
+  test "an 8 to 11 character password with three character classes is not weak" do
+    assert_not PasswordStrength.weak?("Abcdefg1")
+    assert_not PasswordStrength.weak?("abcdefg1!")
+    assert_not PasswordStrength.weak?("abc def 1")
+  end
+
+  test "passwords of 12 or more characters are never weak" do
+    assert_not PasswordStrength.weak?("abcdefghijkl")
+    assert_not PasswordStrength.weak?("aaaaaaaaaaaaaaaa")
+  end
+
+  test "umlauts count as letters, not as special characters" do
+    assert PasswordStrength.weak?("äbcdefg1")
+    assert_not PasswordStrength.weak?("Äbcdefg1")
+  end
+
+  test "length is counted in characters, not bytes" do
+    assert PasswordStrength.weak?("äöüäöüä1")
+  end
+end

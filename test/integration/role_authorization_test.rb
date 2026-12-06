@@ -135,7 +135,7 @@ class RoleAuthorizationTest < ActionDispatch::IntegrationTest
       sign_in_as(role)
 
       assert_no_difference -> { User.count } do
-        post users_path, params: { user: { name: "X", email: "x@example.com", password: "password", role: "member" } }
+        post users_path, params: { user: { name: "X", email: "x@example.com", password: "correct horse battery", role: "member" } }
       end
       assert_forbidden
     end
@@ -159,7 +159,7 @@ class RoleAuthorizationTest < ActionDispatch::IntegrationTest
     assert_response :success
 
     assert_difference -> { User.count }, 1 do
-      post users_path, params: { user: { name: "Neu", email: "neu@example.com", password: "password", role: "member" } }
+      post users_path, params: { user: { name: "Neu", email: "neu@example.com", password: "correct horse battery", role: "member" } }
     end
   end
 
@@ -204,9 +204,9 @@ class RoleAuthorizationTest < ActionDispatch::IntegrationTest
 
   test "an external user can change their own password" do
     sign_in_as(:external)
-    patch password_path, params: { old_password: "password", user: { password: "newsecret", password_confirmation: "newsecret" } }
+    patch password_path, params: { old_password: "correct horse battery", user: { password: "the new passphrase", password_confirmation: "the new passphrase" } }
 
-    assert_redirected_to users_path
+    assert_redirected_to root_path
   end
 
   # --- Abrechnung: owner + member + shared_account, not external -------------
@@ -230,10 +230,10 @@ class RoleAuthorizationTest < ActionDispatch::IntegrationTest
   private
 
   def sign_in_as(role)
-    attrs = { role: role, password: "password" }
+    attrs = { role: role, password: "correct horse battery" }
     attrs[:responsible_user] = create(:user, role: :owner) if role == :external
     user = create(:user, **attrs)
-    post session_path, params: { name: user.name, password: "password" }
+    post session_path, params: { name: user.name, password: "correct horse battery" }
     user
   end
 

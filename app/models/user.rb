@@ -8,6 +8,7 @@
 #  email                  :string(255)
 #  has_to_change_password :boolean
 #  hashed_password        :string(255)
+#  last_weak_pw_notice_at :datetime
 #  name                   :string(255)
 #  password_digest        :string(255)
 #  role                   :string(255)      default("member"), not null
@@ -40,6 +41,8 @@ class User < ApplicationRecord
   # their responsible owner; until then it is not offered as a selectable role.
   ASSIGNABLE_ROLE_LABELS = ROLE_LABELS.except("external").freeze
 
+  WEAK_PASSWORD_NOTICE_INTERVAL = 1.year
+
   enum :role, ROLE_LABELS.keys.index_with(&:itself), default: "member"
 
   has_many :reservations, dependent: :restrict_with_error
@@ -57,7 +60,11 @@ class User < ApplicationRecord
   validates :email, uniqueness: true
   validates :name, :email, presence: true
   validates :password, confirmation: true, allow_blank: true
+  validates :password, length: { minimum: 12 }, allow_blank: true
   validate :password_must_be_set
+  # A reset that keeps the old password would turn the reset link into a
+  # login link, so a reset has to provide a new password.
+  validates :password, presence: true, on: :password_reset
   validates :responsible_user, presence: true, if: :external?
   validates :responsible_user, absence: true, unless: :external?
   validate :responsible_user_must_be_owner
@@ -76,11 +83,20 @@ class User < ApplicationRecord
     owner? || member?
   end
 
+  def self.find_by_login(login)
+    login = login.to_s.strip
+    return nil if login.empty?
+
+    find_by(name: login) || find_by(email: login)
+  end
+
   def self.authenticate(login, password)
-    user = find_by(name: login) || find_by(email: login)
-    return nil unless user
-    return user if user.authenticate(password)
-    return user.rehash_legacy_password(password) if user.legacy_password?(password)
+    find_by_login(login)&.authenticate_including_legacy(password)
+  end
+
+  def authenticate_including_legacy(password)
+    return self if authenticate(password)
+    return rehash_legacy_password(password) if legacy_password?(password)
 
     nil
   end
@@ -92,8 +108,20 @@ class User < ApplicationRecord
   end
 
   def rehash_legacy_password(password)
-    update(password: password, hashed_password: nil, salt: nil)
+    self.password = password
+    # Legacy passwords may be shorter than the current minimum length; they
+    # must still migrate to bcrypt, so the digest is written without validation.
+    update_columns(password_digest: password_digest, hashed_password: nil, salt: nil) # rubocop:disable Rails/SkipsModelValidations
     self
+  end
+
+  def weak_password_notice_due?(password)
+    PasswordStrength.weak?(password) &&
+      (last_weak_pw_notice_at.nil? || last_weak_pw_notice_at < WEAK_PASSWORD_NOTICE_INTERVAL.ago)
+  end
+
+  def record_weak_password_notice
+    update_columns(last_weak_pw_notice_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
   end
 
   def self.legacy_hash(password, salt)

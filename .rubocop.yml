@@ -112,6 +112,18 @@ Rails/SkipsModelValidations:
     - "test/**/*"
     - "db/migrate/**/*"
 
+# These are real class methods (has_secure_password's reset-token lookup,
+# User.find_by_login), not attribute finders; rewriting them to find_by
+# would break them.
+Rails/DynamicFindBy:
+  AllowedMethods:
+    - find_by_sql
+    - find_by_token_for
+    - find_by_token_for!
+    - find_by_password_reset_token
+    - find_by_password_reset_token!
+    - find_by_login
+
 # Overrides can be added below; keep this minimal.
 AllCops:
   # Activate newly released cops in enabled departments (omakase keeps most

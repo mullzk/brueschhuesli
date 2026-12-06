@@ -12,6 +12,10 @@ class ApplicationMailer < ActionMailer::Base
     request_host == production_host ? "Brüschhüsli" : "Brüschhüsli INT"
   end
 
+  def default_url_options
+    { host: Current.request_host, protocol: Current.request_protocol }
+  end
+
   private
 
   def runtime_from_header

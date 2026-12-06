@@ -1,0 +1,13 @@
+<p>Hallo <%= @user.name %></p>
+
+<p>Für dein Konto im Brüschhüsli-Reservationssystem wurde ein neues Passwort
+angefordert. Über diesen Link kannst du es setzen:</p>
+
+<p><%= link_to "Neues Passwort setzen", @reset_url %></p>
+
+<p>Der Link ist <%= @valid_for_minutes %> Minuten gültig.</p>
+
+<p>Falls du das nicht angefordert hast, kannst du diese Mail ignorieren.
+Dein bisheriges Passwort bleibt dann unverändert.</p>
+
+<p>Bei Fragen wende dich bitte an Stefan.</p>
