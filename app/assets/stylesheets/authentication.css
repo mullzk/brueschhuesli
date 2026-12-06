@@ -1,5 +1,17 @@
 /* authentication module - login, logout, password reset, and account creation */
 
+.form-aside {
+    position: absolute;
+    left: -10000px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+}
+
+.antibot-notice {
+    max-width: 60ch;
+}
+
 .passphrase-hint {
     max-width: 60ch;
     font-size: smaller;

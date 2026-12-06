@@ -18,6 +18,7 @@ Rails.application.configure do
   end
 
   config.cache_store = :memory_store
+  config.x.security_store = ActiveSupport::Cache::MemoryStore.new
 
   # Real SMTP delivery; DevelopmentMailInterceptor redirects every mail to
   # the configured sender address.

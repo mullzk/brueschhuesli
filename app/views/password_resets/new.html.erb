@@ -1,14 +1,22 @@
 <div id="loginpage">
   <fieldset>
     <legend>Passwort zurücksetzen</legend>
-    <%= form_with scope: :password_reset, url: password_reset_path do |form| %>
+    <%= form_with scope: :password_reset, url: password_reset_path,
+                  data: { controller: "antibot", antibot_stamp_value: @antibot_stamp } do |form| %>
+      <%= hidden_field_tag :antibot_stamp, "", data: { antibot_target: "stamp" } %>
+      <%# Honeypot: a neutral class name and off-screen positioning instead of display:none, so bots don't recognise it %>
+      <div class="form-aside" aria-hidden="true">
+        <%= form.label :reference, "Referenz" %>
+        <%= form.text_field :reference, tabindex: -1, autocomplete: "off" %>
+      </div>
       <table class="reservation-detail">
         <tr>
           <td class="legend"><%= form.label :login, "Name oder E-Mail" %></td>
           <td class="data"><%= form.text_field :login, autocomplete: "username", required: true %></td>
         </tr>
       </table>
-      <%= form.submit "Link senden" %>
+      <%= form.submit "Link senden", disabled: true, data: { antibot_target: "submit" } %>
+      <p class="antibot-notice" data-antibot-target="notice">Der Passwort-Reset ist hier aus technischen Gründen nicht möglich. Versuche es von einem anderen PC/Tablet/Telefon aus oder melde Dich bei Stefan.</p>
     <% end %>
     <p><%= link_to "Zurück zum Login", new_session_path %></p>
   </fieldset>

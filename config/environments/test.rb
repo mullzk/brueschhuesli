@@ -8,6 +8,7 @@ Rails.application.configure do
 
   config.consider_all_requests_local = true
   config.cache_store = :null_store
+  config.x.security_store = ActiveSupport::Cache::MemoryStore.new
   config.action_dispatch.show_exceptions = :rescuable
   config.action_controller.allow_forgery_protection = false
   config.action_mailer.delivery_method = :test
