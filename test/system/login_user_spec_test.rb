@@ -25,4 +25,23 @@ class LoginUserSystemSpecTest < ApplicationSystemTestCase
     assert_selector ".calendar"
     assert_current_path root_path
   end
+
+  test "the house QR link logs in and lands on the calendar" do
+    create(:user, name: "haus", role: :shared_account, password: "a-long-random-house-token")
+
+    visit "#{local_login_path('haus')}#a-long-random-house-token"
+
+    assert_selector ".calendar"
+    assert_current_path root_path
+  end
+
+  test "the house link without a token stays on the page and points to the login" do
+    create(:user, name: "haus", role: :shared_account, password: "a-long-random-house-token")
+
+    visit local_login_path("haus")
+
+    assert_link href: new_session_path
+    assert_no_selector ".calendar"
+    assert_current_path local_login_path("haus")
+  end
 end

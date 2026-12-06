@@ -810,7 +810,94 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
     assert_equal [ "Reservationen", "Abrechnung", "Benutzer", "Passwort ändern", "Abmelden" ], restricted_and_basic_nav_links
   end
 
+  test "the local login page offers a login form for a house account" do
+    create(:user, name: "haus", role: :shared_account)
+
+    get local_login_path("haus")
+
+    assert_response :success
+    assert_select "form[action=?][data-controller~=?]", local_login_path("haus"), "local-login" do
+      assert_select "input[type=password][name=?]", "password"
+    end
+    assert_select "a[href=?]", new_session_path
+  end
+
+  test "the local login is not found for an unknown name" do
+    get local_login_path("nobody")
+
+    assert_response :not_found
+
+    post local_login_path("nobody"), params: { password: "correct horse battery" }
+
+    assert_response :not_found
+  end
+
+  test "the local login is not found for a personal account" do
+    owner = create(:user, role: :owner)
+    member = create(:user, role: :member)
+    external = create(:user, role: :external, responsible_user: owner)
+
+    [ owner, member, external ].each do |user|
+      get local_login_path(user.name)
+
+      assert_response :not_found
+
+      post local_login_path(user.name), params: { password: "correct horse battery" }
+
+      assert_response :not_found
+    end
+    get root_path
+
+    assert_redirected_to new_session_path
+  end
+
+  test "the house token logs in and leads to the calendar" do
+    create(:user, name: "haus", role: :shared_account, password: "a long random house token")
+
+    log_in_locally("haus", "a long random house token")
+
+    assert_redirected_to root_path
+    get root_path
+
+    assert_response :success
+  end
+
+  test "a wrong house token is rejected without a session" do
+    create(:user, name: "haus", role: :shared_account, password: "a long random house token")
+
+    log_in_locally("haus", "a wrong house token")
+
+    assert_response :unprocessable_content
+    assert_select "form[action=?]", local_login_path("haus")
+    get root_path
+
+    assert_redirected_to new_session_path
+  end
+
+  test "a wrong house token triggers the login backoff" do
+    create(:user, name: "haus", role: :shared_account, password: "a long random house token")
+    log_in_locally("haus", "a wrong house token")
+    User.any_instance.expects(:authenticate).never
+
+    log_in_locally("haus", "a long random house token")
+
+    assert_throttled
+  end
+
+  test "the local login offers no password advice" do
+    house = create(:user, name: "haus", role: :shared_account)
+    give_weak_password(house, "abcdefg1")
+
+    log_in_locally("haus", "abcdefg1")
+
+    assert_redirected_to root_path
+  end
+
   private
+
+  def log_in_locally(name, token)
+    post local_login_path(name), params: { password: token }
+  end
 
   def restricted_and_basic_nav_links
     shown = css_select(".site-nav__menu a").map { |link| link.text.strip }
