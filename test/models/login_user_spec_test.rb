@@ -148,26 +148,42 @@ class LoginUserModelSpecTest < ActiveSupport::TestCase
     assert_equal 60.seconds, LoginThrottle.backoff(80)
     assert_equal 60.seconds, LoginThrottle.backoff(10_000)
   end
+
+  # --- Schritt 9: Schwaches-Passwort-Prädikat (§4 e) ------------------------
+
+  test "passwords of 7 or fewer characters are weak whatever their classes" do
+    assert PasswordStrength.weak?("Ab3$x!7")
+    assert PasswordStrength.weak?("aaaaaaa")
+  end
+
+  test "an 8 to 11 character password with at most two character classes is weak" do
+    assert PasswordStrength.weak?("abcdefgh")
+    assert PasswordStrength.weak?("abcdefg1")
+    assert PasswordStrength.weak?("abcdefghij1")
+  end
+
+  test "an 8 to 11 character password with three character classes is not weak" do
+    assert_not PasswordStrength.weak?("Abcdefg1")
+    assert_not PasswordStrength.weak?("abcdefg1!")
+    assert_not PasswordStrength.weak?("abc def 1")
+  end
+
+  test "passwords of 12 or more characters are never weak" do
+    assert_not PasswordStrength.weak?("abcdefghijkl")
+    assert_not PasswordStrength.weak?("aaaaaaaaaaaaaaaa")
+  end
+
+  test "umlauts count as letters, not as special characters" do
+    assert PasswordStrength.weak?("äbcdefg1")
+    assert_not PasswordStrength.weak?("Äbcdefg1")
+  end
+
+  test "length is counted in characters, not bytes" do
+    assert PasswordStrength.weak?("äöüäöüä1")
+  end
 end
 
 # class LoginUserModelSpecTest < ActiveSupport::TestCase
-#   # --- Schritt 9: Schwaches-Passwort-Prädikat (§4 e) ------------------------
-#   # Misst den Klartext; nichts wird gespeichert.
-#
-#   test "passwords of 7 or fewer characters are always weak" do
-#     assert PasswordStrength.weak?("Ab3$x")
-#     assert PasswordStrength.weak?("aaaaaaa")
-#   end
-#
-#   test "an 8 to 11 character password needs at least two character classes" do
-#     assert PasswordStrength.weak?("abcdefgh")          # nur Kleinbuchstaben -> schwach
-#     assert_not PasswordStrength.weak?("abcdef1A")      # Ziffer + Gross/klein -> ok
-#   end
-#
-#   test "passwords of 12 or more characters are never weak" do
-#     assert_not PasswordStrength.weak?("abcdefghijkl")
-#   end
-#
 #   # --- Schritt 11: Credential / passkey_eligible? (§6) ----------------------
 #
 #   test "every personal role may register passkeys, the shared account may not" do

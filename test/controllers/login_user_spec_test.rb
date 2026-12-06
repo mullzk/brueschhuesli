@@ -3,7 +3,7 @@
 # Spec-Tests — Vorhaben 5, Controller-/Integrations-Schicht.
 # Aktiviert schrittweise: Passwort-Mindestlänge (§4, Schritt 2), Reset (§3,
 # Schritt 5), Reset-Härtung (§5, Schritte 6–7), Login-Backoff (§4 d, Schritt
-# 8), Nudge-Vorrang-Leiter (§4, Schritt 16), Passkeys (§6, Schritte 12/14),
+# 8), Schwaches-Passwort-Hinweis (§4 e, Schritt 9), Nudge-Vorrang-Leiter (§4, Schritt 16), Passkeys (§6, Schritte 12/14),
 # Invite-Annahme (§7, Schritt 22), Externe-Vermietung (§8, Schritt 23). Noch
 # nicht aktivierte Tests bleiben auskommentiert. Die WebAuthn-Zeremonien
 # werden über gestubbte RelyingParty-Nahtstellen geprüft (kein echter
@@ -655,7 +655,84 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
     assert_redirected_to root_path
   end
 
+  # --- Schritt 9: Schwaches-Passwort-Hinweis (§4 e) -------------------------
+
+  test "a login with a weak password leads to the password advice and records it" do
+    user = create(:user, name: "Anna Muster")
+    give_weak_password(user, "abcdefg1")
+
+    log_in("Anna Muster", "abcdefg1")
+
+    assert_redirected_to password_advice_path
+    assert_in_delta Time.current, user.reload.last_weak_pw_notice_at, 1.second
+  end
+
+  test "a login with a strong password goes straight to the calendar" do
+    user = create(:user, name: "Anna Muster")
+
+    log_in("Anna Muster", "correct horse battery")
+
+    assert_redirected_to root_path
+    assert_nil user.reload.last_weak_pw_notice_at
+  end
+
+  test "the password advice is shown at most once a year" do
+    user = create(:user, name: "Anna Muster", last_weak_pw_notice_at: 11.months.ago)
+    give_weak_password(user, "abcdefg1")
+
+    log_in("Anna Muster", "abcdefg1")
+
+    assert_redirected_to root_path
+
+    travel 1.month + 1.day
+    log_in("Anna Muster", "abcdefg1")
+
+    assert_redirected_to password_advice_path
+  end
+
+  test "a legacy login with a short password leads to the password advice" do
+    user = create(:user, name: "Legacy")
+    user.update_columns(password_digest: nil, salt: "s", hashed_password: User.legacy_hash("old", "s"))
+
+    log_in("Legacy", "old")
+
+    assert_redirected_to password_advice_path
+  end
+
+  test "a failed login with a weak password does not record the advice" do
+    user = create(:user, name: "Anna Muster")
+    give_weak_password(user, "abcdefg1")
+
+    log_in("Anna Muster", "abcdefg2")
+
+    assert_response :unprocessable_content
+    assert_nil user.reload.last_weak_pw_notice_at
+  end
+
+  test "the password advice recommends a passphrase and links onward" do
+    login_as_user
+
+    get password_advice_path
+
+    assert_response :success
+    assert_select "h1, h2, legend", text: "Hinweis zum Passwort"
+    assert_match "Dieses Passwort ist kürzer als heute empfohlen.", response.body
+    assert_match "Das bisherige Passwort funktioniert weiterhin.", response.body
+    assert_select "a[href='#{edit_password_path}']", text: "Passwort jetzt ändern"
+    assert_select "a[href='#{root_path}']", text: "Weiter zum Kalender"
+  end
+
+  test "the password advice requires a login" do
+    get password_advice_path
+
+    assert_redirected_to new_session_path
+  end
+
   private
+
+  def give_weak_password(user, password)
+    user.update_columns(password_digest: BCrypt::Password.create(password))
+  end
 
   def log_in(login, password, ip: "127.0.0.1")
     post session_path, params: { name: login, password: password }, env: { "REMOTE_ADDR" => ip }
