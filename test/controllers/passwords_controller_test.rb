@@ -31,7 +31,7 @@ class PasswordsControllerTest < ActionDispatch::IntegrationTest
   test "a valid change replaces the password" do
     patch password_path, params: { old_password: "the old passphrase", user: { password: "the new passphrase", password_confirmation: "the new passphrase" } }
 
-    assert_redirected_to users_path
+    assert_redirected_to root_path
     assert_equal "Passwort geändert", flash[:notice]
     assert_not User.authenticate(@user.name, "the old passphrase")
     assert User.authenticate(@user.name, "the new passphrase")

@@ -206,7 +206,7 @@ class RoleAuthorizationTest < ActionDispatch::IntegrationTest
     sign_in_as(:external)
     patch password_path, params: { old_password: "correct horse battery", user: { password: "the new passphrase", password_confirmation: "the new passphrase" } }
 
-    assert_redirected_to users_path
+    assert_redirected_to root_path
   end
 
   # --- Abrechnung: owner + member + shared_account, not external -------------
