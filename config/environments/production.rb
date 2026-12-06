@@ -15,6 +15,11 @@ Rails.application.configure do
   config.assume_ssl = true
   config.force_ssl = true
 
+  # Mail links (e.g. password reset) are built from the request host, so a
+  # forged Host header must never reach the app. Integration and production
+  # share this environment; each server sets its own APP_HOST.
+  config.hosts = [ ENV.fetch("APP_HOST") ]
+
   config.log_tags = [ :request_id ]
   config.logger = ActiveSupport::TaggedLogging.logger($stdout)
   config.log_level = ENV.fetch("RAILS_LOG_LEVEL", "info")
@@ -25,7 +30,7 @@ Rails.application.configure do
 
   # SMTP settings come from credentials (config/initializers/smtp.rb); the
   # link host and protocol are taken from the request at runtime
-  # (ApplicationMailer#default_url_options).
+  # (ApplicationMailer#default_url_options), restricted by config.hosts.
   config.action_mailer.delivery_method = :smtp
   config.action_mailer.raise_delivery_errors = true
 
