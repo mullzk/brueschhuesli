@@ -59,6 +59,9 @@ class User < ApplicationRecord
   validates :password, confirmation: true, allow_blank: true
   validates :password, length: { minimum: 12 }, allow_blank: true
   validate :password_must_be_set
+  # A reset that keeps the old password would turn the reset link into a
+  # login link, so a reset has to provide a new password.
+  validates :password, presence: true, on: :password_reset
   validates :responsible_user, presence: true, if: :external?
   validates :responsible_user, absence: true, unless: :external?
   validate :responsible_user_must_be_owner
