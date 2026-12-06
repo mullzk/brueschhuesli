@@ -128,14 +128,15 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
-  test "completing a reset leaves the sessions on other devices intact" do
+  test "completing a reset ends the sessions on other devices" do
     user = create(:user)
     other = user.sessions.create!(user_agent: "other", ip_address: "10.0.0.1")
 
     complete_reset(token: user.password_reset_token, password: "a fresh long passphrase")
 
     assert_redirected_to root_path
-    assert Session.exists?(other.id)
+    assert_not Session.exists?(other.id)
+    assert_equal 1, user.sessions.count
   end
 
   test "completing a reset ends the session someone else had open in this browser" do

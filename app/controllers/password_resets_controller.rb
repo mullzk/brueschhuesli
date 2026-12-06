@@ -28,6 +28,7 @@ class PasswordResetsController < ApplicationController
     @user.assign_attributes(password_params)
     if @user.save(context: :password_reset)
       terminate_session
+      @user.sessions.destroy_all
       start_new_session_for(@user)
       flash[:notice] = "Passwort gesetzt."
       redirect_to root_path
