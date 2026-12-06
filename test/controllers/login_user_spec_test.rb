@@ -1,19 +1,8 @@
 # frozen_string_literal: true
 
-# Spec-Tests — Vorhaben 5, Controller-/Integrations-Schicht.
-# Aktiviert schrittweise: Passwort-Mindestlänge (§4, Schritt 2), Reset (§3,
-# Schritt 5), Reset-Härtung (§5, Schritte 6–7), Login-Backoff (§4 d, Schritt
-# 8), Schwaches-Passwort-Hinweis (§4 e, Schritt 9), Nudge-Vorrang-Leiter (§4, Schritt 16), Passkeys (§6, Schritte 12/14),
-# Invite-Annahme (§7, Schritt 22), Externe-Vermietung (§8, Schritt 23). Noch
-# nicht aktivierte Tests bleiben auskommentiert. Die WebAuthn-Zeremonien
-# werden über gestubbte RelyingParty-Nahtstellen geprüft (kein echter
-# Authenticator).
-
 require "test_helper"
 
 class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
-  # --- Schritt 2: Passwort-Mindestlänge (§4) --------------------------------
-
   test "changing to a password shorter than 12 characters is rejected" do
     user = login_as_user(password: "the old passphrase")
     patch password_path, params: {
@@ -36,8 +25,6 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
       assert_select "form", /Leerzeichen/
     end
   end
-
-  # --- Schritt 5: Passwort-Reset anfordern (§3) -----------------------------
 
   test "the login form links to the password reset" do
     get new_session_path
@@ -104,8 +91,6 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
 
     assert_no_match(/anna/, filtered.to_s)
   end
-
-  # --- Schritt 5b: Passwort-Reset abschliessen (§3) -------------------------
 
   test "the reset link opens a form for the new password" do
     user = create(:user, name: "Anna Muster")
@@ -290,8 +275,6 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
 
     assert_no_match(/secret-token/, filter.filter("token" => "secret-token").to_s)
   end
-
-  # --- Schritt 6: Reset-Formular-Härtung (§5) -------------------------------
 
   test "the reset form carries a honeypot hidden from people" do
     get new_password_reset_path
@@ -499,8 +482,6 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
     assert_no_match(/nobody/i, counter_keys.join(" "))
   end
 
-  # --- Schritt 8: Login-Brute-Force-Backoff (§4 d) --------------------------
-
   test "a retry before the backoff has passed is rejected without checking the password" do
     user = create(:user, name: "Anna Muster")
     fail_logins(user, 1)
@@ -655,8 +636,6 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
     assert_redirected_to root_path
   end
 
-  # --- Schritt 9: Schwaches-Passwort-Hinweis (§4 e) -------------------------
-
   test "a login with a weak password leads to the password advice and records it" do
     user = create(:user, name: "Anna Muster")
     give_weak_password(user, "abcdefg1")
@@ -800,114 +779,3 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
     assert_match(/Falls ein Konto existiert/, flash[:notice])
   end
 end
-
-# class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
-#   # --- Schritt 16: Nudge-Vorrang-Leiter (§4) --------------------------------
-#
-#   test "a password login overdue for a passkey nudge shows the passkey suggestion" do
-#     user = create(:user, password: "correct horse battery", last_passkey_nudge_at: nil)
-#     post session_path, params: { name: user.name, password: "correct horse battery" }
-#
-#     assert_redirected_to passkey_nudge_path
-#   end
-#
-#   test "a recently nudged login with a weak password shows the password advice" do
-#     user = create(:user, password: "weakpass", last_passkey_nudge_at: 1.day.ago,
-#                          last_weak_pw_notice_at: nil)
-#     post session_path, params: { name: user.name, password: "weakpass" }
-#
-#     assert_redirected_to password_advice_path
-#   end
-#
-#   test "a recently nudged login with a strong password goes straight to the calendar" do
-#     user = create(:user, password: "correct horse battery", last_passkey_nudge_at: 1.day.ago)
-#     post session_path, params: { name: user.name, password: "correct horse battery" }
-#
-#     assert_redirected_to root_path
-#   end
-#
-#   # --- Schritte 12/14: Passkeys (§6) ----------------------------------------
-#
-#   test "registration options exclude already-registered credentials" do
-#     user = login_as_user
-#     create(:credential, user: user, external_id: "existing")
-#     post passkey_registration_options_path
-#
-#     assert_response :success
-#     assert_includes @response.parsed_body["excludeCredentials"].to_s, "existing"
-#   end
-#
-#   test "a verified registration stores a credential for the user" do
-#     user = login_as_user
-#     fake = stub(id: "new-cred", public_key: "pk", sign_count: 0)
-#     WebAuthn::Credential.stubs(:from_create).returns(stub(verify: true, response: fake))
-#
-#     assert_difference -> { user.credentials.count }, 1 do
-#       post passkey_registration_path, params: { credential: "{}", nickname: "iPhone Stefan" }
-#     end
-#   end
-#
-#   test "a verified passwordless assertion starts a session" do
-#     user = create(:user, webauthn_id: "handle")
-#     create(:credential, user: user, external_id: "cred-1")
-#     WebAuthn::Credential.stubs(:from_get).returns(stub(verify: true, id: "cred-1", sign_count: 1))
-#
-#     post passkey_session_path, params: { credential: "{}" }
-#     assert_redirected_to root_path
-#   end
-#
-#   test "the shared account cannot register passkeys" do
-#     login_as_user(role: :shared_account, name: "Haus", email: "haus@example.com")
-#     post passkey_registration_options_path
-#
-#     assert_redirected_to root_path
-#   end
-#
-#   # --- Schritt 22: Invite-Annahme (§7) --------------------------------------
-#
-#   test "accepting an invitation sets the password and logs the guest in" do
-#     owner = create(:user, role: :owner)
-#     external = ExternalInvitation.create(owner: owner, name: "Gast", email: "gast@example.com", telefon: "")
-#     token = external.generate_token_for(:invite)
-#
-#     patch invitation_path, params: { token: token, invitation: {
-#       password: "the guests own passphrase", password_confirmation: "the guests own passphrase"
-#     } }
-#
-#     assert_redirected_to root_path
-#     get root_path
-#     assert_response :success                       # direkt eingeloggt
-#   end
-#
-#   # --- Schritt 23: Externe-Vermietung im Reservationsformular (§8) ----------
-#
-#   test "the guest section only appears for the external-use reservation type" do
-#     login_as_owner
-#     get new_reservation_path(type_of_reservation: Reservation::EXTERNE_NUTZUNG)
-#     assert_select "[data-controller~=guest-picker]"
-#   end
-#
-#   test "booking external use for a new guest creates the external and sends an invite" do
-#     owner = login_as_owner
-#     assert_difference [ -> { User.count }, -> { Reservation.count }, -> { ActionMailer::Base.deliveries.size } ], 1 do
-#       post reservations_path, params: { reservation: {
-#         start: "2026-08-01T14:00", finish: "2026-08-03T11:00",
-#         type_of_reservation: Reservation::EXTERNE_NUTZUNG, is_exclusive: true
-#       }, guest: { name: "Familie Neu", email: "neu@example.com", telefon: "079 222 33 44" } }
-#     end
-#     assert_response :redirect
-#     assert Reservation.last.user.external?
-#   end
-#
-#   test "a duplicate guest email is reported with the existing guest's name" do
-#     owner = login_as_owner
-#     create(:external, name: "Familie Meier", email: "meier@example.com", responsible_user: owner)
-#     post reservations_path, params: { reservation: {
-#       start: "2026-08-01T14:00", finish: "2026-08-03T11:00",
-#       type_of_reservation: Reservation::EXTERNE_NUTZUNG, is_exclusive: true
-#     }, guest: { name: "Wer Anders", email: "meier@example.com", telefon: "" } }
-#
-#     assert_response :unprocessable_entity
-#     assert_match "bereits Gast-User Familie Meier zugeordnet", @response.body
-#   end
-# end

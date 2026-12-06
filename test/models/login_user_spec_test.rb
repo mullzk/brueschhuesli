@@ -1,17 +1,8 @@
 # frozen_string_literal: true
 
-# Spec-Tests — Vorhaben 5, Modell-/Service-Schicht.
-# Aktiviert schrittweise: Mindestlänge (§4, Schritt 2), Reset-Token (§3,
-# Schritt 3), Login-Wert auflösen (§3, Schritt 5), Login-Backoff (§4 d, Schritt 8), Passwort-Stärke-Prädikat (§4 e, Schritt 9), Credential-Modell
-# (§6, Schritt 11), Externen-Aktivität (§9, Schritt 18), ExternalInvitation +
-# Invite-Token (§7, Schritt 21). Noch nicht aktivierte Tests bleiben
-# auskommentiert.
-
 require "test_helper"
 
 class LoginUserModelSpecTest < ActiveSupport::TestCase
-  # --- Schritt 2: Passwort-Mindestlänge (§4) --------------------------------
-
   test "a password shorter than 12 characters is rejected when set" do
     user = build(:user, password: "short", password_confirmation: "short")
 
@@ -44,8 +35,6 @@ class LoginUserModelSpecTest < ActiveSupport::TestCase
     assert_nil user.hashed_password
     assert_nil user.salt
   end
-
-  # --- Schritt 3: Reset-Token (§3) ------------------------------------------
 
   test "a password reset token resolves back to its user" do
     user = create(:user)
@@ -98,8 +87,6 @@ class LoginUserModelSpecTest < ActiveSupport::TestCase
     end
   end
 
-  # --- Schritt 5: Login-Wert auflösen (§3) ----------------------------------
-
   test "a login resolves to the user by name" do
     user = create(:user, name: "Anna Muster")
 
@@ -131,8 +118,6 @@ class LoginUserModelSpecTest < ActiveSupport::TestCase
     assert_nil User.find_by_login(nil)
   end
 
-  # --- Schritt 8: Login-Brute-Force-Backoff (§4 d) --------------------------
-
   test "a single failed login costs only a fraction of a second" do
     assert_operator LoginThrottle.backoff(1), :<, 0.1.seconds
   end
@@ -148,8 +133,6 @@ class LoginUserModelSpecTest < ActiveSupport::TestCase
     assert_equal 60.seconds, LoginThrottle.backoff(80)
     assert_equal 60.seconds, LoginThrottle.backoff(10_000)
   end
-
-  # --- Schritt 9: Schwaches-Passwort-Prädikat (§4 e) ------------------------
 
   test "passwords of 7 or fewer characters are weak whatever their classes" do
     assert PasswordStrength.weak?("Ab3$x!7")
@@ -182,84 +165,3 @@ class LoginUserModelSpecTest < ActiveSupport::TestCase
     assert PasswordStrength.weak?("äöüäöüä1")
   end
 end
-
-# class LoginUserModelSpecTest < ActiveSupport::TestCase
-#   # --- Schritt 11: Credential / passkey_eligible? (§6) ----------------------
-#
-#   test "every personal role may register passkeys, the shared account may not" do
-#     assert create(:user, role: :owner).passkey_eligible?
-#     assert create(:user, role: :member).passkey_eligible?
-#     assert_not create(:user, role: :shared_account).passkey_eligible?
-#   end
-#
-#   test "a credential belongs to its user and needs a unique external_id" do
-#     user = create(:user)
-#     create(:credential, user: user, external_id: "abc")
-#     dup = build(:credential, user: user, external_id: "abc")
-#
-#     assert_not dup.valid?
-#   end
-#
-#   # --- Schritt 18: Externen-Aktivität (§9) ----------------------------------
-#   # login_allowed? ist wahr bei Reservation finish > vor 1 Monat ODER letztem
-#   # Login < 6 Mt ODER Reaktivierung < 6 Mt; sonst gesperrt.
-#
-#   test "a fresh login keeps an external active" do
-#     external = create(:external, last_login_at: 2.months.ago)
-#
-#     assert external.login_allowed?
-#   end
-#
-#   test "an upcoming reservation keeps an external active even without recent login" do
-#     external = create(:external, last_login_at: 2.years.ago, reactivated_at: 2.years.ago)
-#     create(:reservation, user: external, start: 1.week.from_now, finish: 1.week.from_now + 2.days)
-#
-#     assert external.login_allowed?
-#   end
-#
-#   test "an external idle for over six months with no recent reservation is blocked" do
-#     external = create(:external, last_login_at: 7.months.ago, reactivated_at: 7.months.ago)
-#
-#     assert_not external.login_allowed?
-#   end
-#
-#   test "reactivation within six months re-enables login" do
-#     external = create(:external, last_login_at: 2.years.ago, reactivated_at: 1.month.ago)
-#
-#     assert external.login_allowed?
-#   end
-#
-#   test "non-external roles are always allowed regardless of activity" do
-#     assert create(:user, role: :member, last_login_at: 5.years.ago).login_allowed?
-#   end
-#
-#   # --- Schritt 21: ExternalInvitation + Invite-Token (§7) -------------------
-#
-#   test "inviting an external creates the user, assigns the owner and stamps activity" do
-#     owner = create(:user, role: :owner)
-#
-#     external = nil
-#     assert_difference -> { User.count }, 1 do
-#       external = ExternalInvitation.create(owner: owner, name: "Familie Meier",
-#                                            email: "meier@example.com", telefon: "079 111 22 33")
-#     end
-#     assert external.external?
-#     assert_equal owner, external.responsible_user
-#     assert external.reactivated_at.present?
-#     assert_equal 1, ActionMailer::Base.deliveries.size
-#   end
-#
-#   test "the invite token works before any real password is set and is single-use" do
-#     owner = create(:user, role: :owner)
-#     external = ExternalInvitation.create(owner: owner, name: "Sportverein",
-#                                          email: "verein@example.com", telefon: "")
-#     token = external.generate_token_for(:invite)
-#
-#     assert_equal external, User.find_by_invite_token!(token)
-#
-#     external.update!(password: "the guests own passphrase", password_confirmation: "the guests own passphrase")
-#     assert_raises(ActiveSupport::MessageVerifier::InvalidSignature) do
-#       User.find_by_invite_token!(token)
-#     end
-#   end
-# end

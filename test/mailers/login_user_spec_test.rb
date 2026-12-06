@@ -1,10 +1,5 @@
 # frozen_string_literal: true
 
-# Spec-Tests — Vorhaben 5, Mailer-Schicht.
-# Aktiviert schrittweise: Reset-Mail inkl. Link-Verdrahtung aus #2 §4
-# (§3, Schritt 4). Die SMTP-Credentials sind gestubbt (CI hat keinen
-# Master-Key).
-
 require "test_helper"
 
 class LoginUserMailerSpecTest < ActionMailer::TestCase
@@ -15,8 +10,6 @@ class LoginUserMailerSpecTest < ActionMailer::TestCase
     Current.request_host = "reservation.example"
     Current.request_protocol = "https://"
   end
-
-  # --- Schritt 4: PasswordsMailer#reset (§3) --------------------------------
 
   test "the reset mail goes to the user from the configured sender" do
     user = create(:user, email: "anna@example.com")
