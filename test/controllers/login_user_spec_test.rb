@@ -413,7 +413,105 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # --- Schritt 7: Missbrauchs-Zähler + Admin-Alarm (§5) ---------------------
+
+  test "the fifth dropped request against an account alerts the admin" do
+    stub_smtp_credentials
+    create(:user, email: "target@example.com")
+    4.times { request_reset(login: "target@example.com", honeypot: "bot") }
+
+    assert_empty admin_alerts
+
+    request_reset(login: "target@example.com", honeypot: "bot")
+
+    assert_equal 1, admin_alerts.size
+  end
+
+  test "dropped requests for unknown logins never alert the admin" do
+    stub_smtp_credentials
+    6.times { request_reset(login: "nobody@example.com", honeypot: "bot") }
+
+    assert_empty admin_alerts
+  end
+
+  test "rate limit hits against an account count as abuse" do
+    stub_smtp_credentials
+    create(:user, email: "target@example.com")
+    8.times { |i| request_reset(login: "target@example.com", ip: "10.0.0.#{i}") }
+
+    assert_equal 1, admin_alerts.size
+    assert_includes admin_alerts.sole.text_part.body.decoded, "Rate-Limit pro Konto überschritten"
+  end
+
+  test "further abuse within the hour raises no second alert" do
+    stub_smtp_credentials
+    create(:user, email: "target@example.com")
+    10.times { request_reset(login: "target@example.com", honeypot: "bot") }
+
+    assert_equal 1, admin_alerts.size
+  end
+
+  test "abuse after the cooldown hour alerts the admin again" do
+    stub_smtp_credentials
+    create(:user, email: "target@example.com")
+    5.times { request_reset(login: "target@example.com", honeypot: "bot") }
+
+    travel 1.hour
+    5.times { request_reset(login: "target@example.com", honeypot: "bot") }
+
+    assert_equal 2, admin_alerts.size
+  end
+
+  test "the alert explains the incidents and what to do next" do
+    stub_smtp_credentials
+    create(:user, name: "Anna Muster", email: "anna@example.com")
+    5.times { request_reset(login: "anna@example.com", honeypot: "bot", ip: "203.0.113.7") }
+
+    alert = admin_alerts.sole
+    body = alert.text_part.body.decoded
+
+    assert_equal "Verdächtige Passwort-Reset-Anfragen – Brüschhüsli", alert.subject
+    assert_includes body, "Verstecktes Formularfeld ausgefüllt"
+    assert_includes body, "203.0.113.7"
+    assert_includes body, "Anna Muster"
+    assert_includes body, "keine Reset-Mail"
+    assert_includes body, "nginx"
+    assert_includes alert.html_part.body.decoded, "203.0.113.7"
+  end
+
+  test "without smtp credentials abuse is dropped silently and alerts nobody" do
+    Rails.application.credentials.stubs(:smtp).returns(nil)
+    create(:user, email: "target@example.com")
+
+    assert_no_difference -> { ActionMailer::Base.deliveries.size } do
+      5.times { request_reset(login: "target@example.com", honeypot: "bot") }
+    end
+    assert_neutral_confirmation
+  end
+
+  test "an unknown login leaves no account counter behind" do
+    counter_keys = []
+    record_key = ->(event) { counter_keys << event.payload[:key] }
+
+    ActiveSupport::Notifications.subscribed(record_key, "cache_increment.active_support") do
+      request_reset(login: "Nobody Here")
+    end
+
+    assert_not_empty counter_keys
+    assert_no_match(/nobody/i, counter_keys.join(" "))
+  end
+
   private
+
+  def stub_smtp_credentials
+    smtp = Struct.new(:from, :production_host, keyword_init: true)
+                 .new(from: "admin@example.com", production_host: "prod.example")
+    Rails.application.credentials.stubs(:smtp).returns(smtp)
+  end
+
+  def admin_alerts
+    ActionMailer::Base.deliveries.select { |mail| mail.to == [ "admin@example.com" ] }
+  end
 
   def complete_reset(token:, password:, confirmation: password)
     patch password_reset_path, params: {
@@ -441,18 +539,6 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
 end
 
 # class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
-#   # --- Schritt 7: Missbrauchs-Zähler + Admin-Alarm (§5) ---------------------
-#
-#   test "persistent abuse triggers a single throttled admin alert" do
-#     Rails.application.credentials.stubs(:admin).returns(OpenStruct.new(alert_email: "admin@example.com"))
-#     AbuseMonitor.any_instance.stubs(:threshold).returns(2)
-#
-#     3.times { post password_reset_path, params: { password_reset: { login: "x", reference: "bot" } } }
-#
-#     alerts = ActionMailer::Base.deliveries.select { |m| m.to == [ "admin@example.com" ] }
-#     assert_equal 1, alerts.size                    # gedrosselt: 1/Stunde
-#   end
-#
 #   # --- Schritt 8: Login-Brute-Force-Backoff (§4 d) --------------------------
 #   # Im Test ist der Cache :null_store -> der Backoff wird mit einem echten
 #   # MemoryStore geprüft; die Zurückweisung erfolgt vor der bcrypt-Prüfung.
