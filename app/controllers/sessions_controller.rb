@@ -16,7 +16,7 @@ class SessionsController < ApplicationController
     if user&.authenticate_including_legacy(params[:password])
       throttle.reset
       start_new_session_for(user)
-      redirect_to root_path
+      redirect_to after_login_path(user, params[:password])
     else
       throttle&.record_failure
       flash.now[:notice] = "Ungültige Benutzer/Passwort Kombination"
@@ -31,6 +31,13 @@ class SessionsController < ApplicationController
   end
 
   private
+
+  def after_login_path(user, password)
+    return root_path unless user.weak_password_notice_due?(password)
+
+    user.record_weak_password_notice
+    password_advice_path
+  end
 
   def reject_throttled_attempt
     flash.now[:notice] = "Zu viele Anmeldeversuche. Bitte warte einen Moment und versuche es dann erneut."

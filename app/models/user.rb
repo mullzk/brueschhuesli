@@ -8,6 +8,7 @@
 #  email                  :string(255)
 #  has_to_change_password :boolean
 #  hashed_password        :string(255)
+#  last_weak_pw_notice_at :datetime
 #  name                   :string(255)
 #  password_digest        :string(255)
 #  role                   :string(255)      default("member"), not null
@@ -39,6 +40,8 @@ class User < ApplicationRecord
   # external is only assignable once externals can be created together with
   # their responsible owner; until then it is not offered as a selectable role.
   ASSIGNABLE_ROLE_LABELS = ROLE_LABELS.except("external").freeze
+
+  WEAK_PASSWORD_NOTICE_INTERVAL = 1.year
 
   enum :role, ROLE_LABELS.keys.index_with(&:itself), default: "member"
 
@@ -110,6 +113,15 @@ class User < ApplicationRecord
     # must still migrate to bcrypt, so the digest is written without validation.
     update_columns(password_digest: password_digest, hashed_password: nil, salt: nil) # rubocop:disable Rails/SkipsModelValidations
     self
+  end
+
+  def weak_password_notice_due?(password)
+    PasswordStrength.weak?(password) &&
+      (last_weak_pw_notice_at.nil? || last_weak_pw_notice_at < WEAK_PASSWORD_NOTICE_INTERVAL.ago)
+  end
+
+  def record_weak_password_notice
+    update_columns(last_weak_pw_notice_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
   end
 
   def self.legacy_hash(password, salt)

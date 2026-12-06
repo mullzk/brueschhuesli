@@ -15,6 +15,7 @@ Rails.application.routes.draw do
   resources :users, except: :show
   resource :password, only: %i[edit update]
   resource :password_reset, only: %i[new create edit update]
+  resource :password_advice, only: :show
   get "abrechnung/index"
   get "abrechnung/jahresstatistik"
   get "abrechnung/detailliste"

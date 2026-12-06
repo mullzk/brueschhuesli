@@ -12,6 +12,10 @@
     max-width: 60ch;
 }
 
+.password-advice-note {
+    color: var(--muted);
+}
+
 .passphrase-hint {
     max-width: 60ch;
     font-size: smaller;

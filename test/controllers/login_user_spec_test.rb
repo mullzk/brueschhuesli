@@ -709,17 +709,33 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
     assert_nil user.reload.last_weak_pw_notice_at
   end
 
-  test "the password advice recommends a passphrase and links onward" do
+  test "the password advice recommends a longer password and offers the password change" do
     login_as_user
 
     get password_advice_path
 
     assert_response :success
     assert_select "h1, h2, legend", text: "Hinweis zum Passwort"
-    assert_match "Dieses Passwort ist kürzer als heute empfohlen.", response.body
+    assert_match "Dieses Passwort ist kürzer als heute empfohlen (mind. 12 Zeichen).", response.body
     assert_match "Das bisherige Passwort funktioniert weiterhin.", response.body
-    assert_select "a[href='#{edit_password_path}']", text: "Passwort jetzt ändern"
-    assert_select "a[href='#{root_path}']", text: "Weiter zum Kalender"
+    assert_select "form[action='#{password_path}']" do
+      assert_select "input[name='old_password']"
+      assert_select "input[name='user[password]']"
+      assert_select "input[name='user[password_confirmation]']"
+    end
+    assert_select "a[href='#{root_path}']", text: "Überspringen, direkt zum Kalender"
+    assert_match "Die Frage wird zwischendurch wieder auftauchen.", response.body
+  end
+
+  test "a password change from the advice leads to the calendar" do
+    user = create(:user, name: "Anna Muster")
+    give_weak_password(user, "abcdefg1")
+    log_in("Anna Muster", "abcdefg1")
+
+    patch password_path, params: { old_password: "abcdefg1", user: { password: "grüne Tanne im Nebel", password_confirmation: "grüne Tanne im Nebel" } }
+
+    assert_redirected_to root_path
+    assert User.authenticate("Anna Muster", "grüne Tanne im Nebel")
   end
 
   test "the password advice requires a login" do
