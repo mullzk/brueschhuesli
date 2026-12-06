@@ -10,12 +10,7 @@ class SessionsController < ApplicationController
     user = User.authenticate(params[:name], params[:password])
     if user
       start_new_session_for(user)
-      if user.has_to_change_password
-        flash[:notice] = "Ein neues Passwort muss gesetzt werden"
-        redirect_to edit_password_path
-      else
-        redirect_to root_path
-      end
+      redirect_to root_path
     else
       flash.now[:notice] = "Ungültige Benutzer/Passwort Kombination"
       render :new, status: :unprocessable_content
