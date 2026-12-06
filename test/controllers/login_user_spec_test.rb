@@ -652,6 +652,16 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
     assert_nil user.reload.last_weak_pw_notice_at
   end
 
+  test "the house login with a weak password goes straight to the calendar" do
+    house = create(:user, name: "Haus", role: :shared_account)
+    give_weak_password(house, "abcdefg1")
+
+    log_in("Haus", "abcdefg1")
+
+    assert_redirected_to root_path
+    assert_nil house.reload.last_weak_pw_notice_at
+  end
+
   test "the password advice is shown at most once a year" do
     user = create(:user, name: "Anna Muster", last_weak_pw_notice_at: 11.months.ago)
     give_weak_password(user, "abcdefg1")

@@ -53,7 +53,7 @@ class UsersController < ApplicationController
   private
 
   def require_user_reader
-    deny_access if current_user.external?
+    deny_access unless current_user.may_see_user_list?
   end
 
   # Owners manage anyone; everyone else may only touch their own account, and
