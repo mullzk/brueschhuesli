@@ -88,10 +88,12 @@ class User < ApplicationRecord
   end
 
   def self.authenticate(login, password)
-    user = find_by_login(login)
-    return nil unless user
-    return user if user.authenticate(password)
-    return user.rehash_legacy_password(password) if user.legacy_password?(password)
+    find_by_login(login)&.authenticate_including_legacy(password)
+  end
+
+  def authenticate_including_legacy(password)
+    return self if authenticate(password)
+    return rehash_legacy_password(password) if legacy_password?(password)
 
     nil
   end
