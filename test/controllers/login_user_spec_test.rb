@@ -104,26 +104,203 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
 
     assert_no_match(/anna/, filtered.to_s)
   end
+
+  # --- Schritt 5b: Passwort-Reset abschliessen (§3) -------------------------
+
+  test "the reset link opens a form for the new password" do
+    user = create(:user, name: "Anna Muster")
+    token = user.password_reset_token
+
+    get edit_password_reset_path(token: token)
+
+    assert_response :success
+    assert_select "form[action=?]", password_reset_path do
+      assert_select "input[type=hidden][name=token][value=?]", token
+      assert_select "input[autocomplete=username][value=?]", "Anna Muster"
+      assert_select "input[type=password][name=?]", "password_reset[password]"
+      assert_select "input[type=password][name=?]", "password_reset[password_confirmation]"
+      assert_select "label", "Neues Passwort"
+      assert_select "label", "Passwort bestätigen"
+      assert_select "input[type=submit][value=?]", "Passwort setzen"
+    end
+    assert_select "form", /mindestens 12 Zeichen/i
+    assert_select "legend", /Anna Muster/
+  end
+
+  test "completing a reset sets the new password and logs the user in" do
+    user = create(:user, password: "the forgotten passphrase")
+
+    complete_reset(token: user.password_reset_token, password: "a fresh long passphrase")
+
+    assert_redirected_to root_path
+    assert_equal "Passwort gesetzt.", flash[:notice]
+    assert User.authenticate(user.name, "a fresh long passphrase")
+    assert_not User.authenticate(user.name, "the forgotten passphrase")
+    get root_path
+
+    assert_response :success
+  end
+
+  test "completing a reset leaves the sessions on other devices intact" do
+    user = create(:user)
+    other = user.sessions.create!(user_agent: "other", ip_address: "10.0.0.1")
+
+    complete_reset(token: user.password_reset_token, password: "a fresh long passphrase")
+
+    assert_redirected_to root_path
+    assert Session.exists?(other.id)
+  end
+
+  test "completing a reset ends the session someone else had open in this browser" do
+    previous = login_as_user(name: "Previous User", email: "previous@example.com")
+    previous_session = previous.sessions.sole
+    user = create(:user, name: "Resetting User")
+
+    complete_reset(token: user.password_reset_token, password: "a fresh long passphrase")
+
+    assert_not Session.exists?(previous_session.id)
+    get edit_password_path
+
+    assert_select "legend", /Resetting User/
+  end
+
+  test "a reset link works only once" do
+    user = create(:user)
+    token = user.password_reset_token
+    complete_reset(token: token, password: "a fresh long passphrase")
+    delete session_path
+
+    complete_reset(token: token, password: "an attackers passphrase")
+
+    assert_redirected_to new_password_reset_path
+    assert User.authenticate(user.name, "a fresh long passphrase")
+  end
+
+  test "an invalid reset link leads back to requesting a new one" do
+    get edit_password_reset_path(token: "forged")
+
+    assert_redirected_to new_password_reset_path
+    assert_equal "Der Link ist ungültig oder abgelaufen. Fordere bitte einen neuen an.", flash[:notice]
+  end
+
+  test "an expired reset link leads back to requesting a new one" do
+    user = create(:user)
+    token = user.password_reset_token
+
+    travel 16.minutes do
+      get edit_password_reset_path(token: token)
+
+      assert_redirected_to new_password_reset_path
+    end
+  end
+
+  test "submitting with an invalid token logs nobody in" do
+    create(:user)
+
+    complete_reset(token: "forged", password: "a fresh long passphrase")
+
+    assert_redirected_to new_password_reset_path
+    get root_path
+
+    assert_redirected_to new_session_path
+  end
+
+  test "submitting with an invalid token keeps the old password" do
+    user = create(:user, password: "the forgotten passphrase")
+
+    complete_reset(token: "forged", password: "a fresh long passphrase")
+
+    assert User.authenticate(user.name, "the forgotten passphrase")
+    assert_not User.authenticate(user.name, "a fresh long passphrase")
+  end
+
+  test "submitting with an expired token changes nothing" do
+    user = create(:user, password: "the forgotten passphrase")
+    token = user.password_reset_token
+
+    travel 16.minutes do
+      complete_reset(token: token, password: "a fresh long passphrase")
+    end
+
+    assert_redirected_to new_password_reset_path
+    assert User.authenticate(user.name, "the forgotten passphrase")
+  end
+
+  test "a blank password is rejected and does not log the user in" do
+    user = create(:user, password: "the forgotten passphrase")
+    token = user.password_reset_token
+
+    complete_reset(token: token, password: "")
+
+    assert_response :unprocessable_content
+    assert_select "#error_explanation", /Passwort muss ausgefüllt werden/
+    assert_select "input[type=hidden][name=token][value=?]", token
+    assert User.authenticate(user.name, "the forgotten passphrase")
+    get root_path
+
+    assert_redirected_to new_session_path
+  end
+
+  test "a too short password is rejected and the form keeps the token" do
+    user = create(:user)
+    token = user.password_reset_token
+
+    complete_reset(token: token, password: "too short")
+
+    assert_response :unprocessable_content
+    assert_select "#error_explanation", /ist zu kurz \(weniger als 12 Zeichen\)/
+    assert_select "input[type=hidden][name=token][value=?]", token
+    get root_path
+
+    assert_redirected_to new_session_path
+  end
+
+  test "a mismatching confirmation is rejected and the form keeps the token" do
+    user = create(:user)
+    token = user.password_reset_token
+
+    complete_reset(token: token, password: "a fresh long passphrase",
+                   confirmation: "a different passphrase")
+
+    assert_response :unprocessable_content
+    assert_select "#error_explanation", /Passwort-Bestätigung/
+    assert_select "input[type=hidden][name=token][value=?]", token
+    get root_path
+
+    assert_redirected_to new_session_path
+  end
+
+  test "a legacy user moves to bcrypt by resetting the password" do
+    user = create(:user)
+    user.update_columns(password_digest: nil, salt: "legacy-salt",
+                        hashed_password: User.legacy_hash("old secret", "legacy-salt"))
+
+    complete_reset(token: user.password_reset_token, password: "a fresh long passphrase")
+
+    user.reload
+
+    assert_predicate user.password_digest, :present?
+    assert_nil user.salt
+    assert_nil user.hashed_password
+    assert User.authenticate(user.name, "a fresh long passphrase")
+  end
+
+  test "the reset token is filtered from the log" do
+    filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
+
+    assert_no_match(/secret-token/, filter.filter("token" => "secret-token").to_s)
+  end
+
+  private
+
+  def complete_reset(token:, password:, confirmation: password)
+    patch password_reset_path, params: {
+      token: token, password_reset: { password: password, password_confirmation: confirmation }
+    }
+  end
 end
 
 # class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
-#   # --- Schritt 5: Passwort-Reset abschliessen (§3) --------------------------
-#
-#   test "completing a reset logs the user in and leaves other sessions intact" do
-#     user = create(:user)
-#     other = user.sessions.create!(user_agent: "other", ip_address: "10.0.0.1")
-#     token = user.generate_token_for(:password_reset)
-#
-#     patch password_reset_path, params: { token: token, password_reset: {
-#       password: "a fresh long passphrase", password_confirmation: "a fresh long passphrase"
-#     } }
-#
-#     assert_redirected_to root_path
-#     get root_path
-#     assert_response :success                       # eingeloggt
-#     assert Session.exists?(other.id)               # andere Sessions bleiben
-#   end
-#
 #   # --- Schritt 6: Reset-Formular-Härtung (§5) -------------------------------
 #
 #   test "a filled honeypot silently drops the request without sending mail" do

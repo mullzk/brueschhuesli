@@ -1,32 +1,36 @@
 # frozen_string_literal: true
 
-# Spec-Tests (auskommentiert) — Vorhaben 5, System-Smokes (schmal, §11).
-# Aktiviert mit dem Reset-Flow (§3, Schritt 5), der Invite-Annahme (§7,
-# Schritt 22) und der Externe-Vermietung (§8, Schritt 23). Passkeys werden
+# Spec-Tests — Vorhaben 5, System-Smokes (schmal, §11).
+# Aktiviert schrittweise: Reset-Flow (§3, Schritt 5b), Invite-Annahme (§7,
+# Schritt 22), Externe-Vermietung (§8, Schritt 23). Passkeys werden
 # bewusst NICHT per System-Test geprüft (WebAuthn braucht einen virtuellen
-# Authenticator) — die Verifikation erfolgt unit-seitig + manuell. Bis zur
-# Aktivierung inert.
-#
-# require "application_system_test_case"
-#
+# Authenticator) — die Verifikation erfolgt unit-seitig + manuell. Noch nicht
+# aktivierte Tests bleiben auskommentiert.
+
+require "application_system_test_case"
+
+class LoginUserSystemSpecTest < ApplicationSystemTestCase
+  test "a user resets a forgotten password and lands logged in" do
+    user = create(:user, email: "smoke@example.com")
+    visit new_session_path
+    click_on "Passwort vergessen?"
+
+    fill_in "Name oder E-Mail", with: user.email
+    click_on "Link senden"
+
+    assert_text "Falls ein Konto existiert"
+
+    visit edit_password_reset_path(token: user.password_reset_token)
+    fill_in "Neues Passwort", with: "a fresh long passphrase"
+    fill_in "Passwort bestätigen", with: "a fresh long passphrase"
+    click_on "Passwort setzen"
+
+    assert_selector ".calendar"
+    assert_current_path root_path
+  end
+end
+
 # class LoginUserSystemSpecTest < ApplicationSystemTestCase
-#   test "a user resets a forgotten password and lands logged in" do
-#     user = create(:user, email: "smoke@example.com")
-#     visit new_session_path
-#     click_on "Passwort vergessen?"
-#
-#     fill_in "Name oder E-Mail", with: user.email
-#     click_on "Link senden"
-#     assert_text "Falls ein Konto existiert"           # neutrale Bestätigung
-#
-#     visit edit_password_reset_path(token: user.generate_token_for(:password_reset))
-#     fill_in "Neues Passwort", with: "a fresh long passphrase"
-#     fill_in "Passwort bestätigen", with: "a fresh long passphrase"
-#     click_on "Passwort setzen"
-#
-#     assert_current_path root_path
-#   end
-#
 #   test "an invited guest sets a password and is taken straight into the app" do
 #     owner = create(:user, role: :owner)
 #     external = ExternalInvitation.create(owner: owner, name: "Gast Smoke",
