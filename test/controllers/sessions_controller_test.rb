@@ -10,7 +10,7 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "login with a blank password is rejected" do
-    user = create(:user, name: "user", email: "email@mail.com", password: "password")
+    user = create(:user, name: "user", email: "email@mail.com")
     post session_path, params: { name: user.name, password: "" }
 
     assert_response :unprocessable_entity
@@ -18,7 +18,7 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "login with a wrong password is rejected" do
-    user = create(:user, name: "user", email: "email@mail.com", password: "password")
+    user = create(:user, name: "user", email: "email@mail.com")
     post session_path, params: { name: user.name, password: "nope" }
 
     assert_response :unprocessable_entity
@@ -26,8 +26,8 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "login with correct credentials redirects to the calendar" do
-    user = create(:user, name: "user", email: "email@mail.com", password: "password")
-    post session_path, params: { name: user.name, password: "password" }
+    user = create(:user, name: "user", email: "email@mail.com", password: "correct horse battery")
+    post session_path, params: { name: user.name, password: "correct horse battery" }
 
     assert_redirected_to root_path
   end

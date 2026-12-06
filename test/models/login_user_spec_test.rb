@@ -1,36 +1,52 @@
 # frozen_string_literal: true
 
-# Spec-Tests (auskommentiert) — Vorhaben 5, Modell-/Service-Schicht.
+# Spec-Tests — Vorhaben 5, Modell-/Service-Schicht.
 # Aktiviert schrittweise: Mindestlänge (§4, Schritt 2), Reset-Token (§3,
 # Schritt 3), Passwort-Stärke-Prädikat (§4 e, Schritt 9), Credential-Modell
 # (§6, Schritt 11), Externen-Aktivität (§9, Schritt 18), ExternalInvitation +
-# Invite-Token (§7, Schritt 21). Bis zur jeweiligen Aktivierung inert.
-#
-# require "test_helper"
-#
-# class LoginUserSpecTest < ActiveSupport::TestCase
-#   # --- Schritt 2: Passwort-Mindestlänge (§4) --------------------------------
-#
-#   test "a password shorter than 12 characters is rejected when set" do
-#     user = build(:user, password: "short", password_confirmation: "short")
-#
-#     assert_not user.valid?
-#     assert_includes user.errors[:password], "ist zu kurz (weniger als 12 Zeichen)"
-#   end
-#
-#   test "a passphrase of at least 12 characters is accepted" do
-#     user = build(:user, password: "correct horse battery", password_confirmation: "correct horse battery")
-#
-#     assert user.valid?
-#   end
-#
-#   test "leaving the password blank on update keeps the existing one" do
-#     user = create(:user, password: "correct horse battery")
-#     user.update!(telefon: "079 000 00 00")
-#
-#     assert user.authenticate("correct horse battery")
-#   end
-#
+# Invite-Token (§7, Schritt 21). Noch nicht aktivierte Tests bleiben
+# auskommentiert.
+
+require "test_helper"
+
+class LoginUserModelSpecTest < ActiveSupport::TestCase
+  # --- Schritt 2: Passwort-Mindestlänge (§4) --------------------------------
+
+  test "a password shorter than 12 characters is rejected when set" do
+    user = build(:user, password: "short", password_confirmation: "short")
+
+    assert_not user.valid?
+    assert_includes user.errors[:password], "ist zu kurz (weniger als 12 Zeichen)"
+  end
+
+  test "a passphrase of at least 12 characters is accepted" do
+    user = build(:user, password: "correct horse battery", password_confirmation: "correct horse battery")
+
+    assert_predicate user, :valid?
+  end
+
+  test "leaving the password blank on update keeps the existing one" do
+    user = create(:user, password: "correct horse battery")
+    user.update!(telefon: "079 000 00 00")
+
+    assert user.authenticate("correct horse battery")
+  end
+
+  test "a short legacy password is still migrated to bcrypt on login" do
+    user = create(:user, name: "Legacy", password: "correct horse battery")
+    user.update_columns(password_digest: nil, salt: "s", hashed_password: User.legacy_hash("short", "s"))
+
+    assert_equal user, User.authenticate("Legacy", "short")
+
+    user.reload
+
+    assert user.authenticate("short")
+    assert_nil user.hashed_password
+    assert_nil user.salt
+  end
+end
+
+# class LoginUserModelSpecTest < ActiveSupport::TestCase
 #   # --- Schritt 3: Reset-Token (§3) ------------------------------------------
 #
 #   test "a password reset token resolves back to its user" do

@@ -1,16 +1,44 @@
 # frozen_string_literal: true
 
-# Spec-Tests (auskommentiert) — Vorhaben 5, Controller-/Integrations-Schicht.
-# Aktiviert schrittweise: Reset (§3, Schritt 5), Reset-Härtung (§5, Schritte
-# 6–7), Login-Backoff (§4 d, Schritt 8), Nudge-Vorrang-Leiter (§4, Schritt 16),
-# Passkeys (§6, Schritte 12/14), Invite-Annahme (§7, Schritt 22),
-# Externe-Vermietung (§8, Schritt 23). Bis dahin inert. Die WebAuthn-Zeremonien
+# Spec-Tests — Vorhaben 5, Controller-/Integrations-Schicht.
+# Aktiviert schrittweise: Passwort-Mindestlänge (§4, Schritt 2), Reset (§3,
+# Schritt 5), Reset-Härtung (§5, Schritte 6–7), Login-Backoff (§4 d, Schritt
+# 8), Nudge-Vorrang-Leiter (§4, Schritt 16), Passkeys (§6, Schritte 12/14),
+# Invite-Annahme (§7, Schritt 22), Externe-Vermietung (§8, Schritt 23). Noch
+# nicht aktivierte Tests bleiben auskommentiert. Die WebAuthn-Zeremonien
 # werden über gestubbte RelyingParty-Nahtstellen geprüft (kein echter
 # Authenticator).
-#
-# require "test_helper"
-#
-# class LoginUserSpecTest < ActionDispatch::IntegrationTest
+
+require "test_helper"
+
+class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
+  # --- Schritt 2: Passwort-Mindestlänge (§4) --------------------------------
+
+  test "changing to a password shorter than 12 characters is rejected" do
+    user = login_as_user(password: "the old passphrase")
+    patch password_path, params: {
+      old_password: "the old passphrase",
+      user: { password: "too short", password_confirmation: "too short" }
+    }
+
+    assert_response :unprocessable_content
+    assert_select "#error_explanation", /ist zu kurz \(weniger als 12 Zeichen\)/
+    assert User.authenticate(user.name, "the old passphrase")
+  end
+
+  test "every form that sets a password recommends a passphrase" do
+    owner = login_as_user(role: :owner)
+
+    [ edit_password_path, new_user_path, edit_user_path(owner) ].each do |path|
+      get path
+
+      assert_select "form", /mindestens 12 Zeichen/i
+      assert_select "form", /Leerzeichen/
+    end
+  end
+end
+
+# class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
 #   # --- Schritt 5: Passwort-Reset (§3) ---------------------------------------
 #
 #   test "the login form links to the password reset" do

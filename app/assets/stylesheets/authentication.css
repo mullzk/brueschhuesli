@@ -1,0 +1,7 @@
+/* authentication module - login, logout, password reset, and account creation */
+
+.passphrase-hint {
+    max-width: 60ch;
+    font-size: smaller;
+    color: var(--muted);
+}

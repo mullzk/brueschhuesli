@@ -9,7 +9,7 @@
 #
 # require "application_system_test_case"
 #
-# class LoginUserSpecTest < ApplicationSystemTestCase
+# class LoginUserSystemSpecTest < ApplicationSystemTestCase
 #   test "a user resets a forgotten password and lands logged in" do
 #     user = create(:user, email: "smoke@example.com")
 #     visit new_session_path

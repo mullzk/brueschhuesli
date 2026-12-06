@@ -26,6 +26,7 @@
         <td class="legend">Bestätigen:</td>
         <td class="data"><%= form.password_field :password_confirmation, size: 40, autocomplete: "new-password" %></td>
       </tr>
+      <tr><td></td><td class="data"><%= render "shared/passphrase_hint" %></td></tr>
     </table>
     <%= submit_tag "Speichern", class: "submit" %>
     <% end %>

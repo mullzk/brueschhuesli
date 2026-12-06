@@ -32,6 +32,6 @@ FactoryBot.define do
   factory :user do
     sequence(:name) { |n| "Test-User #{n}" }
     sequence(:email) { |n| "user#{n}@example.com" }
-    password { "test1234" }
+    password { "correct horse battery" }
   end
 end

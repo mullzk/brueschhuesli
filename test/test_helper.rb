@@ -36,7 +36,7 @@ class ActionDispatch::IntegrationTest
   # Creates a user and signs it in through the real login flow. Returns the
   # user. Defaults to a member; tests that need elevated rights call
   # login_as_owner.
-  def login_as_user(name: "Session User", email: "session-user@example.com", password: "password", role: :member)
+  def login_as_user(name: "Session User", email: "session-user@example.com", password: "correct horse battery", role: :member)
     user = create(:user, name: name, email: email, password: password, role: role)
     post session_path, params: { name: name, password: password }
     user

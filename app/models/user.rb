@@ -57,6 +57,7 @@ class User < ApplicationRecord
   validates :email, uniqueness: true
   validates :name, :email, presence: true
   validates :password, confirmation: true, allow_blank: true
+  validates :password, length: { minimum: 12 }, allow_blank: true
   validate :password_must_be_set
   validates :responsible_user, presence: true, if: :external?
   validates :responsible_user, absence: true, unless: :external?
@@ -92,7 +93,10 @@ class User < ApplicationRecord
   end
 
   def rehash_legacy_password(password)
-    update(password: password, hashed_password: nil, salt: nil)
+    self.password = password
+    # Legacy passwords may be shorter than the current minimum length; they
+    # must still migrate to bcrypt, so the digest is written without validation.
+    update_columns(password_digest: password_digest, hashed_password: nil, salt: nil) # rubocop:disable Rails/SkipsModelValidations
     self
   end
 
