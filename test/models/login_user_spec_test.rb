@@ -2,7 +2,7 @@
 
 # Spec-Tests — Vorhaben 5, Modell-/Service-Schicht.
 # Aktiviert schrittweise: Mindestlänge (§4, Schritt 2), Reset-Token (§3,
-# Schritt 3), Passwort-Stärke-Prädikat (§4 e, Schritt 9), Credential-Modell
+# Schritt 3), Login-Wert auflösen (§3, Schritt 5), Passwort-Stärke-Prädikat (§4 e, Schritt 9), Credential-Modell
 # (§6, Schritt 11), Externen-Aktivität (§9, Schritt 18), ExternalInvitation +
 # Invite-Token (§7, Schritt 21). Noch nicht aktivierte Tests bleiben
 # auskommentiert.
@@ -96,6 +96,39 @@ class LoginUserModelSpecTest < ActiveSupport::TestCase
     assert_raises(ActiveSupport::MessageVerifier::InvalidSignature) do
       User.find_by_password_reset_token!(token)
     end
+  end
+
+  # --- Schritt 5: Login-Wert auflösen (§3) ----------------------------------
+
+  test "a login resolves to the user by name" do
+    user = create(:user, name: "Anna Muster")
+
+    assert_equal user, User.find_by_login("Anna Muster")
+  end
+
+  test "a login resolves to the user by email" do
+    user = create(:user, email: "anna@example.com")
+
+    assert_equal user, User.find_by_login("anna@example.com")
+  end
+
+  test "a login ignores surrounding whitespace" do
+    user = create(:user, email: "anna@example.com")
+
+    assert_equal user, User.find_by_login("  anna@example.com \n")
+  end
+
+  test "an unknown login resolves to nobody" do
+    create(:user)
+
+    assert_nil User.find_by_login("nobody@example.com")
+  end
+
+  test "a blank or missing login resolves to nobody" do
+    create(:user)
+
+    assert_nil User.find_by_login("")
+    assert_nil User.find_by_login(nil)
   end
 end
 

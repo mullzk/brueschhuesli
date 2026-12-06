@@ -36,42 +36,78 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
       assert_select "form", /Leerzeichen/
     end
   end
+
+  # --- Schritt 5: Passwort-Reset anfordern (§3) -----------------------------
+
+  test "the login form links to the password reset" do
+    get new_session_path
+
+    assert_select "a[href=?]", new_password_reset_path, text: "Passwort vergessen?"
+  end
+
+  test "the reset form asks for name or email without being logged in" do
+    get new_password_reset_path
+
+    assert_response :success
+    assert_select "form[action=?] input[name=?]", password_reset_path, "password_reset[login]"
+    assert_select "label", "Name oder E-Mail"
+  end
+
+  test "requesting a reset by email sends exactly one mail to that user" do
+    user = create(:user, email: "reset@example.com")
+
+    assert_difference -> { ActionMailer::Base.deliveries.size }, 1 do
+      post password_reset_path, params: { password_reset: { login: "reset@example.com" } }
+    end
+    assert_equal [ user.email ], ActionMailer::Base.deliveries.last.to
+  end
+
+  test "requesting a reset by name sends the mail as well" do
+    user = create(:user, name: "Anna Muster")
+
+    post password_reset_path, params: { password_reset: { login: "Anna Muster" } }
+
+    assert_equal [ user.email ], ActionMailer::Base.deliveries.last.to
+  end
+
+  test "requesting a reset for an unknown login sends no mail" do
+    assert_no_difference -> { ActionMailer::Base.deliveries.size } do
+      post password_reset_path, params: { password_reset: { login: "nobody@example.com" } }
+    end
+  end
+
+  test "requesting a reset never reveals whether the account exists" do
+    post password_reset_path, params: { password_reset: { login: "nobody@example.com" } }
+    unknown = [ response.location, flash[:notice] ]
+
+    create(:user, email: "real@example.com")
+    post password_reset_path, params: { password_reset: { login: "real@example.com" } }
+
+    assert_redirected_to new_session_path
+    assert_equal unknown, [ response.location, flash[:notice] ]
+    assert_match(/Falls ein Konto existiert/, flash[:notice])
+  end
+
+  test "the reset mail links back to the host and protocol of the request" do
+    https!
+    create(:user, email: "link@example.com")
+    post password_reset_path, params: { password_reset: { login: "link@example.com" } }
+
+    link = ActionMailer::Base.deliveries.last.text_part.body.decoded[%r{https?://\S+}]
+
+    assert_match %r{\Ahttps://www\.example\.com/password_reset/edit\?token=}, link
+  end
+
+  test "the login of a reset request is filtered from the log" do
+    filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
+    filtered = filter.filter("password_reset" => { "login" => "anna@example.com" })
+
+    assert_no_match(/anna/, filtered.to_s)
+  end
 end
 
 # class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
-#   # --- Schritt 5: Passwort-Reset (§3) ---------------------------------------
-#
-#   test "the login form links to the password reset" do
-#     get new_session_path
-#     assert_select "a[href=?]", new_password_reset_path
-#   end
-#
-#   test "requesting a reset for an existing account sends exactly one mail" do
-#     user = create(:user, email: "reset@example.com")
-#     assert_difference -> { ActionMailer::Base.deliveries.size }, 1 do
-#       post password_reset_path, params: { password_reset: { login: user.email } }
-#     end
-#   end
-#
-#   test "the reset mail links back to the host and protocol of the request" do
-#     https!
-#     user = create(:user, email: "link@example.com")
-#     post password_reset_path, params: { password_reset: { login: user.email } }
-#
-#     link = ActionMailer::Base.deliveries.last.text_part.body.decoded[%r{https?://\S+}]
-#     assert_match %r{\Ahttps://www\.example\.com/password_reset/edit\?token=}, link
-#   end
-#
-#   test "requesting a reset never reveals whether the account exists" do
-#     post password_reset_path, params: { password_reset: { login: "nobody@example.com" } }
-#     existing = @response.body
-#
-#     user = create(:user, email: "real@example.com")
-#     post password_reset_path, params: { password_reset: { login: user.email } }
-#
-#     assert_response :success
-#     assert_equal existing, @response.body
-#   end
+#   # --- Schritt 5: Passwort-Reset abschliessen (§3) --------------------------
 #
 #   test "completing a reset logs the user in and leaves other sessions intact" do
 #     user = create(:user)
