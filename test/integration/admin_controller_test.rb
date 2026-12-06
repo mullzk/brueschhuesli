@@ -62,12 +62,4 @@ class AdminControllerTest < ActionDispatch::IntegrationTest
 
     assert_select "a[href=?]", "/admin", count: 0
   end
-
-  private
-
-  def stub_smtp_credentials
-    smtp = Struct.new(:from, :production_host, keyword_init: true)
-                 .new(from: "from@example.com", production_host: "prod.example")
-    Rails.application.credentials.stubs(:smtp).returns(smtp)
-  end
 end

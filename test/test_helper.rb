@@ -30,6 +30,12 @@ class ActiveSupport::TestCase
   def on(iso_formatted_date)
     Date.parse(iso_formatted_date)
   end
+
+  # CI has no master key, so every test that sends a mail needs these stubbed.
+  def stub_smtp_credentials(from: "admin@example.com", production_host: "prod.example")
+    smtp = Struct.new(:from, :production_host, keyword_init: true).new(from: from, production_host: production_host)
+    Rails.application.credentials.stubs(:smtp).returns(smtp)
+  end
 end
 
 class ActionDispatch::IntegrationTest

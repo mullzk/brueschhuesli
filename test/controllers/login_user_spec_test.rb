@@ -3,6 +3,8 @@
 require "test_helper"
 
 class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
+  setup { stub_smtp_credentials }
+
   test "changing to a password shorter than 12 characters is rejected" do
     user = login_as_user(password: "the old passphrase")
     patch password_path, params: {
@@ -397,7 +399,6 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
   # --- Schritt 7: Missbrauchs-Zähler + Admin-Alarm (§5) ---------------------
 
   test "the fifth dropped request against an account alerts the admin" do
-    stub_smtp_credentials
     create(:user, email: "target@example.com")
     4.times { request_reset(login: "target@example.com", honeypot: "bot") }
 
@@ -409,14 +410,12 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
   end
 
   test "dropped requests for unknown logins never alert the admin" do
-    stub_smtp_credentials
     6.times { request_reset(login: "nobody@example.com", honeypot: "bot") }
 
     assert_empty admin_alerts
   end
 
   test "rate limit hits against an account count as abuse" do
-    stub_smtp_credentials
     create(:user, email: "target@example.com")
     8.times { |i| request_reset(login: "target@example.com", ip: "10.0.0.#{i}") }
 
@@ -425,7 +424,6 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
   end
 
   test "further abuse within the hour raises no second alert" do
-    stub_smtp_credentials
     create(:user, email: "target@example.com")
     10.times { request_reset(login: "target@example.com", honeypot: "bot") }
 
@@ -433,7 +431,6 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
   end
 
   test "abuse after the cooldown hour alerts the admin again" do
-    stub_smtp_credentials
     create(:user, email: "target@example.com")
     5.times { request_reset(login: "target@example.com", honeypot: "bot") }
 
@@ -444,7 +441,6 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
   end
 
   test "the alert explains the incidents and what to do next" do
-    stub_smtp_credentials
     create(:user, name: "Anna Muster", email: "anna@example.com")
     5.times { request_reset(login: "anna@example.com", honeypot: "bot", ip: "203.0.113.7") }
 
@@ -743,12 +739,6 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
   def assert_throttled
     assert_response :too_many_requests
     assert_equal "Zu viele Anmeldeversuche. Bitte warte einen Moment und versuche es dann erneut.", flash[:notice]
-  end
-
-  def stub_smtp_credentials
-    smtp = Struct.new(:from, :production_host, keyword_init: true)
-                 .new(from: "admin@example.com", production_host: "prod.example")
-    Rails.application.credentials.stubs(:smtp).returns(smtp)
   end
 
   def admin_alerts

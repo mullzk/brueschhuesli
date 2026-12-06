@@ -6,7 +6,7 @@ class LoginUserMailerSpecTest < ActionMailer::TestCase
   STUB_FROM = "from@example.com"
 
   setup do
-    stub_smtp_credentials
+    stub_smtp_credentials(from: STUB_FROM)
     Current.request_host = "reservation.example"
     Current.request_protocol = "https://"
   end
@@ -88,11 +88,5 @@ class LoginUserMailerSpecTest < ActionMailer::TestCase
 
   def token_from(link)
     Rack::Utils.parse_query(URI(link).query).fetch("token")
-  end
-
-  def stub_smtp_credentials
-    smtp = Struct.new(:from, :production_host, keyword_init: true)
-                 .new(from: STUB_FROM, production_host: "prod.example")
-    Rails.application.credentials.stubs(:smtp).returns(smtp)
   end
 end
