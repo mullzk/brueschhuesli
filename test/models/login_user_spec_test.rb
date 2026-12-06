@@ -2,7 +2,7 @@
 
 # Spec-Tests — Vorhaben 5, Modell-/Service-Schicht.
 # Aktiviert schrittweise: Mindestlänge (§4, Schritt 2), Reset-Token (§3,
-# Schritt 3), Login-Wert auflösen (§3, Schritt 5), Passwort-Stärke-Prädikat (§4 e, Schritt 9), Credential-Modell
+# Schritt 3), Login-Wert auflösen (§3, Schritt 5), Login-Backoff (§4 d, Schritt 8), Passwort-Stärke-Prädikat (§4 e, Schritt 9), Credential-Modell
 # (§6, Schritt 11), Externen-Aktivität (§9, Schritt 18), ExternalInvitation +
 # Invite-Token (§7, Schritt 21). Noch nicht aktivierte Tests bleiben
 # auskommentiert.
@@ -129,6 +129,24 @@ class LoginUserModelSpecTest < ActiveSupport::TestCase
 
     assert_nil User.find_by_login("")
     assert_nil User.find_by_login(nil)
+  end
+
+  # --- Schritt 8: Login-Brute-Force-Backoff (§4 d) --------------------------
+
+  test "a single failed login costs only a fraction of a second" do
+    assert_operator LoginThrottle.backoff(1), :<, 0.1.seconds
+  end
+
+  test "the backoff grows with every failure and stays under a second around ten" do
+    assert_operator LoginThrottle.backoff(10), :<, 1.second
+    assert_operator LoginThrottle.backoff(11), :>, LoginThrottle.backoff(10)
+    assert_operator LoginThrottle.backoff(50), :>, 5.seconds
+  end
+
+  test "the backoff is capped at one minute" do
+    assert_operator LoginThrottle.backoff(70), :<, 60.seconds
+    assert_equal 60.seconds, LoginThrottle.backoff(80)
+    assert_equal 60.seconds, LoginThrottle.backoff(10_000)
   end
 end
 

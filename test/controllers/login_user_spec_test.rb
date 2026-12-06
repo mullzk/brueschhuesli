@@ -12,8 +12,6 @@
 require "test_helper"
 
 class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
-  setup { Rails.configuration.x.security_store.clear }
-
   # --- Schritt 2: Passwort-Mindestlänge (§4) --------------------------------
 
   test "changing to a password shorter than 12 characters is rejected" do
@@ -501,7 +499,179 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
     assert_no_match(/nobody/i, counter_keys.join(" "))
   end
 
+  # --- Schritt 8: Login-Brute-Force-Backoff (§4 d) --------------------------
+
+  test "a retry before the backoff has passed is rejected without checking the password" do
+    user = create(:user, name: "Anna Muster")
+    fail_logins(user, 1)
+    User.any_instance.expects(:authenticate).never
+
+    log_in("Anna Muster", "correct horse battery")
+
+    assert_throttled
+    get root_path
+
+    assert_redirected_to new_session_path
+  end
+
+  test "the correct password logs in once the backoff has passed" do
+    user = create(:user, name: "Anna Muster")
+    fail_logins(user, 1)
+    travel 1.second
+
+    log_in("Anna Muster", "correct horse battery")
+
+    assert_redirected_to root_path
+  end
+
+  test "a retry by email counts against the same account" do
+    user = create(:user, name: "Anna Muster", email: "anna@example.com")
+    fail_logins(user, 1)
+
+    log_in("anna@example.com", "correct horse battery")
+
+    assert_throttled
+  end
+
+  test "the backoff of one account leaves other accounts alone" do
+    anna = create(:user, name: "Anna Muster", email: "anna@example.com")
+    create(:user, name: "Beat Muster", email: "beat@example.com")
+    fail_logins(anna, 1)
+
+    log_in("Beat Muster", "correct horse battery")
+
+    assert_redirected_to root_path
+  end
+
+  test "after many failures the wait is capped at one minute" do
+    user = create(:user, name: "Anna Muster")
+    fail_logins(user, 80)
+
+    travel 59.seconds
+    log_in("Anna Muster", "correct horse battery")
+
+    assert_throttled
+
+    travel 2.seconds
+    log_in("Anna Muster", "correct horse battery")
+
+    assert_redirected_to root_path
+  end
+
+  test "a rejected retry does not extend the wait" do
+    user = create(:user, name: "Anna Muster")
+    fail_logins(user, 80)
+
+    travel 30.seconds
+    log_in("Anna Muster", "a wrong passphrase")
+
+    assert_throttled
+
+    travel 31.seconds
+    log_in("Anna Muster", "correct horse battery")
+
+    assert_redirected_to root_path
+  end
+
+  test "a successful login resets the failure count" do
+    user = create(:user, name: "Anna Muster")
+    fail_logins(user, 80)
+    travel 61.seconds
+    log_in("Anna Muster", "correct horse battery")
+
+    fail_logins(user, 1)
+    travel 1.second
+    log_in("Anna Muster", "correct horse battery")
+
+    assert_redirected_to root_path
+  end
+
+  test "the failure count expires a day after the last failure" do
+    user = create(:user, name: "Anna Muster")
+    fail_logins(user, 80)
+    travel 1.day + 1.second
+
+    fail_logins(user, 1)
+    travel 1.second
+    log_in("Anna Muster", "correct horse battery")
+
+    assert_redirected_to root_path
+  end
+
+  test "a failed login of a legacy user triggers the backoff as well" do
+    user = create(:user, name: "Legacy")
+    user.update_columns(password_digest: nil, salt: "s", hashed_password: User.legacy_hash("old secret", "s"))
+    fail_logins(user, 1)
+
+    log_in("Legacy", "old secret")
+
+    assert_throttled
+  end
+
+  test "a login attempt with an unknown name only touches the address counter" do
+    counter_keys = []
+    record_key = lambda do |event|
+      counter_keys << event.payload[:key] if event.payload[:store] == "ActiveSupport::Cache::MemoryStore"
+    end
+
+    ActiveSupport::Notifications.subscribed(record_key, /\Acache_(write|increment)\.active_support\z/) do
+      log_in("Nobody Here", "a wrong passphrase")
+    end
+
+    assert_not_empty counter_keys
+    assert_empty(counter_keys.reject { |key| key.start_with?("rate-limit:") })
+  end
+
+  test "the eleventh login attempt from one address within three minutes is rejected" do
+    create(:user, name: "Anna Muster")
+    10.times { |i| log_in("Nobody #{i}", "a wrong passphrase") }
+    User.any_instance.expects(:authenticate).never
+
+    log_in("Anna Muster", "correct horse battery")
+
+    assert_throttled
+  end
+
+  test "successful logins count toward the address limit" do
+    create(:user, name: "Anna Muster")
+    10.times { log_in("Anna Muster", "correct horse battery") }
+
+    log_in("Anna Muster", "correct horse battery")
+
+    assert_throttled
+  end
+
+  test "the address limit leaves other addresses alone and lifts after three minutes" do
+    create(:user, name: "Anna Muster")
+    10.times { |i| log_in("Nobody #{i}", "a wrong passphrase") }
+
+    log_in("Anna Muster", "correct horse battery", ip: "10.0.0.2")
+
+    assert_redirected_to root_path
+
+    travel 3.minutes + 1.second
+    log_in("Anna Muster", "correct horse battery")
+
+    assert_redirected_to root_path
+  end
+
   private
+
+  def log_in(login, password, ip: "127.0.0.1")
+    post session_path, params: { name: login, password: password }, env: { "REMOTE_ADDR" => ip }
+  end
+
+  def fail_logins(user, count)
+    count.times do
+      travel 61.seconds
+      log_in(user.name, "a wrong passphrase")
+    end
+  end
+
+  def assert_throttled
+    assert_response :too_many_requests
+    assert_equal "Zu viele Anmeldeversuche. Bitte warte einen Moment und versuche es dann erneut.", flash[:notice]
+  end
 
   def stub_smtp_credentials
     smtp = Struct.new(:from, :production_host, keyword_init: true)
@@ -539,26 +709,6 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
 end
 
 # class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
-#   # --- Schritt 8: Login-Brute-Force-Backoff (§4 d) --------------------------
-#   # Im Test ist der Cache :null_store -> der Backoff wird mit einem echten
-#   # MemoryStore geprüft; die Zurückweisung erfolgt vor der bcrypt-Prüfung.
-#
-#   test "the backoff curve stays under a second around ten attempts" do
-#     assert_operator LoginThrottle.backoff(10), :<, 1.0
-#     assert_operator LoginThrottle.backoff(50), :>, LoginThrottle.backoff(10)
-#   end
-#
-#   test "a too-soon retry is rejected without checking the password" do
-#     with_memory_cache do
-#       user = create(:user, password: "correct horse battery")
-#       6.times { post session_path, params: { name: user.name, password: "wrong" } }
-#       User.any_instance.expects(:authenticate).never
-#       post session_path, params: { name: user.name, password: "correct horse battery" }
-#
-#       assert_response :too_many_requests
-#     end
-#   end
-#
 #   # --- Schritt 16: Nudge-Vorrang-Leiter (§4) --------------------------------
 #
 #   test "a password login overdue for a passkey nudge shows the passkey suggestion" do

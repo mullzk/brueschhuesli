@@ -33,6 +33,10 @@ class ActiveSupport::TestCase
 end
 
 class ActionDispatch::IntegrationTest
+  # Every login counts toward the address rate limit, which would otherwise
+  # pile up across the whole suite and start rejecting logins.
+  setup { Rails.configuration.x.security_store.clear }
+
   # Creates a user and signs it in through the real login flow. Returns the
   # user. Defaults to a member; tests that need elevated rights call
   # login_as_owner.
