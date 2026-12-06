@@ -83,6 +83,18 @@ class User < ApplicationRecord
     owner? || member?
   end
 
+  def may_see_user_list?
+    owner? || member?
+  end
+
+  def may_see_billing?
+    owner? || member?
+  end
+
+  def may_change_password?
+    !shared_account?
+  end
+
   def self.find_by_login(login)
     login = login.to_s.strip
     return nil if login.empty?
@@ -116,7 +128,8 @@ class User < ApplicationRecord
   end
 
   def weak_password_notice_due?(password)
-    PasswordStrength.weak?(password) &&
+    may_change_password? &&
+      PasswordStrength.weak?(password) &&
       (last_weak_pw_notice_at.nil? || last_weak_pw_notice_at < WEAK_PASSWORD_NOTICE_INTERVAL.ago)
   end
 

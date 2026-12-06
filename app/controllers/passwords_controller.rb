@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class PasswordsController < ApplicationController
+  before_action :require_password_changer
+
   def edit
     @user = Current.user
   end
@@ -23,6 +25,10 @@ class PasswordsController < ApplicationController
   end
 
   private
+
+  def require_password_changer
+    deny_access unless current_user.may_change_password?
+  end
 
   def password_params
     params.fetch(:user, {}).permit(:password, :password_confirmation)
