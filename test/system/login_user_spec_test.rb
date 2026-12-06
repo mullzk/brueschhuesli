@@ -15,6 +15,8 @@ class LoginUserSystemSpecTest < ApplicationSystemTestCase
     visit new_session_path
     click_on "Passwort vergessen?"
 
+    assert_no_text "aus technischen Gründen nicht möglich"
+    travel 1.minute
     fill_in "Name oder E-Mail", with: user.email
     click_on "Link senden"
 

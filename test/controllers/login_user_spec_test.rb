@@ -12,6 +12,8 @@
 require "test_helper"
 
 class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
+  setup { Rails.configuration.x.security_store.clear }
+
   # --- Schritt 2: Passwort-Mindestlänge (§4) --------------------------------
 
   test "changing to a password shorter than 12 characters is rejected" do
@@ -57,7 +59,7 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
     user = create(:user, email: "reset@example.com")
 
     assert_difference -> { ActionMailer::Base.deliveries.size }, 1 do
-      post password_reset_path, params: { password_reset: { login: "reset@example.com" } }
+      request_reset(login: "reset@example.com")
     end
     assert_equal [ user.email ], ActionMailer::Base.deliveries.last.to
   end
@@ -65,23 +67,23 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
   test "requesting a reset by name sends the mail as well" do
     user = create(:user, name: "Anna Muster")
 
-    post password_reset_path, params: { password_reset: { login: "Anna Muster" } }
+    request_reset(login: "Anna Muster")
 
     assert_equal [ user.email ], ActionMailer::Base.deliveries.last.to
   end
 
   test "requesting a reset for an unknown login sends no mail" do
     assert_no_difference -> { ActionMailer::Base.deliveries.size } do
-      post password_reset_path, params: { password_reset: { login: "nobody@example.com" } }
+      request_reset(login: "nobody@example.com")
     end
   end
 
   test "requesting a reset never reveals whether the account exists" do
-    post password_reset_path, params: { password_reset: { login: "nobody@example.com" } }
+    request_reset(login: "nobody@example.com")
     unknown = [ response.location, flash[:notice] ]
 
     create(:user, email: "real@example.com")
-    post password_reset_path, params: { password_reset: { login: "real@example.com" } }
+    request_reset(login: "real@example.com")
 
     assert_redirected_to new_session_path
     assert_equal unknown, [ response.location, flash[:notice] ]
@@ -91,7 +93,7 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
   test "the reset mail links back to the host and protocol of the request" do
     https!
     create(:user, email: "link@example.com")
-    post password_reset_path, params: { password_reset: { login: "link@example.com" } }
+    request_reset(login: "link@example.com")
 
     link = ActionMailer::Base.deliveries.last.text_part.body.decoded[%r{https?://\S+}]
 
@@ -291,6 +293,126 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
     assert_no_match(/secret-token/, filter.filter("token" => "secret-token").to_s)
   end
 
+  # --- Schritt 6: Reset-Formular-Härtung (§5) -------------------------------
+
+  test "the reset form carries a honeypot hidden from people" do
+    get new_password_reset_path
+
+    assert_select "[aria-hidden=true] input[name=?]", "password_reset[reference]" do |honeypot|
+      assert_equal "-1", honeypot.sole["tabindex"]
+      assert_equal "off", honeypot.sole["autocomplete"]
+    end
+  end
+
+  test "the reset form can only be submitted once javascript has run" do
+    get new_password_reset_path
+
+    assert_select "form[data-controller=antibot][data-antibot-stamp-value]" do
+      assert_select "input[type=hidden][name=antibot_stamp]" do |stamp_field|
+        assert_empty stamp_field.sole["value"].to_s
+      end
+      assert_select "input[type=submit][disabled]"
+    end
+    assert_select "*", text: "Der Passwort-Reset ist hier aus technischen Gründen nicht möglich. " \
+                             "Versuche es von einem anderen PC/Tablet/Telefon aus oder melde Dich bei Stefan."
+  end
+
+  test "a filled honeypot silently drops the request" do
+    create(:user, email: "victim@example.com")
+
+    assert_no_difference -> { ActionMailer::Base.deliveries.size } do
+      request_reset(login: "victim@example.com", honeypot: "i am a bot")
+    end
+    assert_neutral_confirmation
+  end
+
+  test "submitting faster than two seconds after rendering silently drops the request" do
+    create(:user, email: "victim@example.com")
+
+    assert_no_difference -> { ActionMailer::Base.deliveries.size } do
+      request_reset(login: "victim@example.com", dwell: 1.second)
+    end
+    assert_neutral_confirmation
+  end
+
+  test "submitting two seconds after rendering sends the mail" do
+    create(:user, email: "patient@example.com")
+
+    assert_difference -> { ActionMailer::Base.deliveries.size }, 1 do
+      request_reset(login: "patient@example.com", dwell: 2.seconds)
+    end
+  end
+
+  test "a form left open for a long time still sends the mail" do
+    create(:user, email: "slow@example.com")
+
+    assert_difference -> { ActionMailer::Base.deliveries.size }, 1 do
+      request_reset(login: "slow@example.com", dwell: 1.week)
+    end
+  end
+
+  test "a request without the render stamp silently drops" do
+    create(:user, email: "victim@example.com")
+
+    assert_no_difference -> { ActionMailer::Base.deliveries.size } do
+      post password_reset_path, params: { password_reset: { login: "victim@example.com", reference: "" } }
+    end
+    assert_neutral_confirmation
+  end
+
+  test "a request with a forged render stamp silently drops" do
+    create(:user, email: "victim@example.com")
+
+    assert_no_difference -> { ActionMailer::Base.deliveries.size } do
+      post password_reset_path, params: {
+        antibot_stamp: "forged", password_reset: { login: "victim@example.com", reference: "" }
+      }
+    end
+    assert_neutral_confirmation
+  end
+
+  test "a fourth request for the same account within 15 minutes is dropped" do
+    create(:user, email: "target@example.com")
+    3.times { |i| request_reset(login: "target@example.com", ip: "10.0.0.#{i}") }
+
+    assert_no_difference -> { ActionMailer::Base.deliveries.size } do
+      request_reset(login: "target@example.com", ip: "10.0.0.99")
+    end
+    assert_neutral_confirmation
+  end
+
+  test "requests by name and by email count against the same account" do
+    create(:user, name: "Anna Muster", email: "anna@example.com")
+    request_reset(login: "Anna Muster", ip: "10.0.0.1")
+    request_reset(login: "anna@example.com", ip: "10.0.0.2")
+    request_reset(login: "Anna Muster", ip: "10.0.0.3")
+
+    assert_no_difference -> { ActionMailer::Base.deliveries.size } do
+      request_reset(login: "anna@example.com", ip: "10.0.0.4")
+    end
+  end
+
+  test "a fourth request from the same address within 15 minutes is dropped" do
+    %w[a b c d].each { |key| create(:user, email: "#{key}@example.com") }
+    %w[a b c].each { |key| request_reset(login: "#{key}@example.com", ip: "10.0.0.1") }
+
+    assert_no_difference -> { ActionMailer::Base.deliveries.size } do
+      request_reset(login: "d@example.com", ip: "10.0.0.1")
+    end
+    assert_neutral_confirmation
+  end
+
+  test "the rate limit lifts after 15 minutes" do
+    create(:user, email: "target@example.com")
+    3.times { request_reset(login: "target@example.com") }
+
+    travel 15.minutes
+
+    assert_difference -> { ActionMailer::Base.deliveries.size }, 1 do
+      request_reset(login: "target@example.com")
+    end
+  end
+
   private
 
   def complete_reset(token:, password:, confirmation: password)
@@ -298,39 +420,34 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
       token: token, password_reset: { password: password, password_confirmation: confirmation }
     }
   end
+
+  def request_reset(login:, dwell: 1.minute, honeypot: "", ip: "127.0.0.1")
+    stamp = render_stamp_of_reset_form
+    travel dwell
+    post password_reset_path,
+         params: { antibot_stamp: stamp, password_reset: { login: login, reference: honeypot } },
+         env: { "REMOTE_ADDR" => ip }
+  end
+
+  def render_stamp_of_reset_form
+    get new_password_reset_path
+    css_select("[data-antibot-stamp-value]").sole["data-antibot-stamp-value"]
+  end
+
+  def assert_neutral_confirmation
+    assert_redirected_to new_session_path
+    assert_match(/Falls ein Konto existiert/, flash[:notice])
+  end
 end
 
 # class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
-#   # --- Schritt 6: Reset-Formular-Härtung (§5) -------------------------------
-#
-#   test "a filled honeypot silently drops the request without sending mail" do
-#     create(:user, email: "victim@example.com")
-#     assert_no_difference -> { ActionMailer::Base.deliveries.size } do
-#       post password_reset_path, params: {
-#         password_reset: { login: "victim@example.com" }, nickname: "i am a bot"
-#       }
-#     end
-#     assert_response :success                       # identisch zum Erfolgsfall
-#   end
-#
-#   test "submitting faster than the dwell threshold silently drops the request" do
-#     create(:user, email: "victim@example.com")
-#     stamp = AntibotToken.sign(Time.current)        # eben erst gerendert
-#     assert_no_difference -> { ActionMailer::Base.deliveries.size } do
-#       post password_reset_path, params: {
-#         password_reset: { login: "victim@example.com" }, rendered_at: stamp
-#       }
-#     end
-#     assert_response :success
-#   end
-#
 #   # --- Schritt 7: Missbrauchs-Zähler + Admin-Alarm (§5) ---------------------
 #
 #   test "persistent abuse triggers a single throttled admin alert" do
 #     Rails.application.credentials.stubs(:admin).returns(OpenStruct.new(alert_email: "admin@example.com"))
 #     AbuseMonitor.any_instance.stubs(:threshold).returns(2)
 #
-#     3.times { post password_reset_path, params: { password_reset: { login: "x" }, nickname: "bot" } }
+#     3.times { post password_reset_path, params: { password_reset: { login: "x", reference: "bot" } } }
 #
 #     alerts = ActionMailer::Base.deliveries.select { |m| m.to == [ "admin@example.com" ] }
 #     assert_equal 1, alerts.size                    # gedrosselt: 1/Stunde
