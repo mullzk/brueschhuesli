@@ -5,11 +5,12 @@ class PasswordResetsController < ApplicationController
 
   allow_unauthenticated_access
   before_action :set_user_by_token, only: %i[edit update]
-  before_action :drop_request, only: :create, if: :suspicious_request?
+  before_action :drop_suspicious_request, only: :create
   rate_limit to: 3, within: 15.minutes, only: :create, name: "address",
-             store: Rails.configuration.x.security_store, with: -> { drop_request }
-  rate_limit to: 3, within: 15.minutes, only: :create, name: "account", by: -> { requested_account_key },
-             store: Rails.configuration.x.security_store, with: -> { drop_request }
+             store: Rails.configuration.x.security_store, with: -> { drop_request(:address_rate_limit) }
+  rate_limit to: 3, within: 15.minutes, only: :create, name: "account", by: -> { "user:#{requested_user.id}" },
+             if: :requested_user,
+             store: Rails.configuration.x.security_store, with: -> { drop_request(:account_rate_limit) }
 
   def new
     @antibot_stamp = antibot_verifier.generate(Time.current.to_i)
@@ -53,21 +54,26 @@ class PasswordResetsController < ApplicationController
     redirect_to new_session_path
   end
 
-  def drop_request
+  def drop_suspicious_request
+    reason = suspicion
+    drop_request(reason) if reason
+  end
+
+  def drop_request(reason)
+    Rails.logger.warn(
+      "Password reset request dropped: reason=#{reason} ip=#{request.remote_ip} user_id=#{requested_user&.id}"
+    )
+    AbuseMonitor.new.record(reason: reason, ip: request.remote_ip, user: requested_user) if requested_user
     confirm_neutrally
   end
 
-  def suspicious_request?
-    honeypot_filled? || !dwelled_long_enough?
-  end
+  def suspicion
+    return :honeypot if params.dig(:password_reset, :reference).present?
 
-  def honeypot_filled?
-    params.dig(:password_reset, :reference).present?
-  end
-
-  def dwelled_long_enough?
     rendered_at = antibot_verifier.verified(params[:antibot_stamp].to_s)
-    rendered_at.is_a?(Integer) && Time.current - Time.zone.at(rendered_at) >= MINIMUM_DWELL
+    return :invalid_stamp unless rendered_at.is_a?(Integer)
+
+    :submitted_too_fast if Time.current - Time.zone.at(rendered_at) < MINIMUM_DWELL
   end
 
   def antibot_verifier
@@ -82,9 +88,5 @@ class PasswordResetsController < ApplicationController
 
   def requested_login
     params.dig(:password_reset, :login).to_s.strip
-  end
-
-  def requested_account_key
-    requested_user ? "user:#{requested_user.id}" : "login:#{requested_login.downcase}"
   end
 end
