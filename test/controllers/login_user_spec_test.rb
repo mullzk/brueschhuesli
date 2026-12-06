@@ -720,7 +720,97 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
     assert_redirected_to new_session_path
   end
 
+  test "the house login cannot open the user list" do
+    login_as_user(role: :shared_account)
+
+    get users_path
+
+    assert_access_denied
+  end
+
+  test "the house login cannot open any billing page" do
+    login_as_user(role: :shared_account)
+    member = create(:user)
+
+    [
+      abrechnung_index_path,
+      abrechnung_jahresstatistik_path,
+      abrechnung_detailliste_path,
+      abrechnung_benutzer_path(id: member.id),
+      abrechnung_jahresstatistik_path(format: :xlsx)
+    ].each do |path|
+      get path
+
+      assert_access_denied
+    end
+  end
+
+  test "the house login cannot open the password change" do
+    login_as_user(role: :shared_account)
+
+    get edit_password_path
+
+    assert_access_denied
+  end
+
+  test "the house login cannot change its password" do
+    house = login_as_user(role: :shared_account)
+
+    patch password_path, params: {
+      old_password: "correct horse battery",
+      user: { password: "the new passphrase", password_confirmation: "the new passphrase" }
+    }
+
+    assert_access_denied
+    assert User.authenticate(house.name, "correct horse battery")
+  end
+
+  test "an owner can still give the house login a new password" do
+    house = create(:user, role: :shared_account)
+    login_as_owner
+
+    patch user_path(house), params: { user: { password: "a fresh house token", password_confirmation: "a fresh house token" } }
+
+    assert User.authenticate(house.name, "a fresh house token")
+  end
+
+  test "the navigation offers the house login only the reservations" do
+    login_as_user(role: :shared_account)
+
+    get root_path
+
+    assert_equal %w[Reservationen Abmelden], restricted_and_basic_nav_links
+  end
+
+  test "the navigation hides the user list and the billing from externals" do
+    owner = create(:user, role: :owner)
+    external = create(:user, role: :external, responsible_user: owner)
+    log_in(external.name, "correct horse battery")
+
+    get root_path
+
+    assert_equal [ "Reservationen", "Passwort ändern", "Abmelden" ], restricted_and_basic_nav_links
+  end
+
+  test "the navigation offers members everything" do
+    login_as_user
+
+    get root_path
+
+    assert_equal [ "Reservationen", "Abrechnung", "Benutzer", "Passwort ändern", "Abmelden" ], restricted_and_basic_nav_links
+  end
+
   private
+
+  def restricted_and_basic_nav_links
+    shown = css_select(".site-nav__menu a").map { |link| link.text.strip }
+    shown & [ "Reservationen", "Abrechnung", "Benutzer", "Passwort ändern", "Abmelden" ]
+  end
+
+  def assert_access_denied
+    assert_redirected_to root_path
+    assert_equal "Dazu hast du keine Berechtigung.", flash[:notice]
+  end
 
   def give_weak_password(user, password)
     user.update_columns(password_digest: BCrypt::Password.create(password))

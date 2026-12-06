@@ -164,4 +164,22 @@ class LoginUserModelSpecTest < ActiveSupport::TestCase
   test "length is counted in characters, not bytes" do
     assert PasswordStrength.weak?("äöüäöüä1")
   end
+
+  test "only owners and members may see the user list" do
+    assert_equal %w[owner member], roles_where(&:may_see_user_list?)
+  end
+
+  test "only owners and members may see the billing" do
+    assert_equal %w[owner member], roles_where(&:may_see_billing?)
+  end
+
+  test "everyone except the house login may change their password" do
+    assert_equal %w[owner member external], roles_where(&:may_change_password?)
+  end
+
+  private
+
+  def roles_where(&)
+    User.roles.keys.select { |role| build(:user, role: role).then(&) }
+  end
 end

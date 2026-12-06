@@ -114,8 +114,8 @@ class RoleAuthorizationTest < ActionDispatch::IntegrationTest
 
   # --- User management: reading the list vs. managing users ------------------
 
-  test "member and shared_account may read the user list" do
-    %i[member shared_account].each do |role|
+  test "owner and member may read the user list" do
+    %i[owner member].each do |role|
       sign_in_as(role)
       get users_path
 
@@ -200,7 +200,7 @@ class RoleAuthorizationTest < ActionDispatch::IntegrationTest
     assert_not member.reload.owner?
   end
 
-  # --- Password: every authenticated user manages their own ------------------
+  # --- Password: every personal account manages its own ----------------------
 
   test "an external user can change their own password" do
     sign_in_as(:external)
@@ -209,10 +209,10 @@ class RoleAuthorizationTest < ActionDispatch::IntegrationTest
     assert_redirected_to root_path
   end
 
-  # --- Abrechnung: owner + member + shared_account, not external -------------
+  # --- Abrechnung: owner + member only ----------------------------------------
 
-  test "owner, member and shared_account may open the Abrechnung" do
-    %i[owner member shared_account].each do |role|
+  test "owner and member may open the Abrechnung" do
+    %i[owner member].each do |role|
       sign_in_as(role)
       get abrechnung_jahresstatistik_url
 
