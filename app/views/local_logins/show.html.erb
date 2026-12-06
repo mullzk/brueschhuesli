@@ -1,0 +1,11 @@
+<div id="loginpage">
+  <%= image_tag "/images/brueschhuesli.png", title: "brueschhuesli", class: "welcomepicture" %>
+  <fieldset>
+    <legend>Haus-Login</legend>
+    <p class="local-login-hint">Diese Seite dient dem Login über den QR-Code im Brüschhüsli. Ohne QR-Code bitte den normalen Login verwenden.</p>
+    <p><%= link_to "Zum Login", new_session_path %></p>
+    <%= form_with url: local_login_path(@house_user.name), html: { hidden: true }, data: { controller: "local-login" } do |form| %>
+      <%= form.password_field :password, autocomplete: "off", data: { local_login_target: "token" } %>
+    <% end %>
+  </fieldset>
+</div>

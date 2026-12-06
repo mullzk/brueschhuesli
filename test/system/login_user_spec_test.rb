@@ -41,6 +41,7 @@ class LoginUserSystemSpecTest < ApplicationSystemTestCase
     visit local_login_path("haus")
 
     assert_link href: new_session_path
+    assert_no_field type: "password"
     assert_no_selector ".calendar"
     assert_current_path local_login_path("haus")
   end
