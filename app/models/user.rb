@@ -77,8 +77,15 @@ class User < ApplicationRecord
     owner? || member?
   end
 
+  def self.find_by_login(login)
+    login = login.to_s.strip
+    return nil if login.empty?
+
+    find_by(name: login) || find_by(email: login)
+  end
+
   def self.authenticate(login, password)
-    user = find_by(name: login) || find_by(email: login)
+    user = find_by_login(login)
     return nil unless user
     return user if user.authenticate(password)
     return user.rehash_legacy_password(password) if user.legacy_password?(password)
