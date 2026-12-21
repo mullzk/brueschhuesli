@@ -25,7 +25,7 @@ class UsersControllerTest < ActionDispatch::IntegrationTest
 
   test "create with invalid params re-renders the form" do
     login_as_owner
-    post users_path, params: { user: { name: "NoMail", password: "Password" } }
+    post users_path, params: { user: { name: "NoMail", password: "correct horse battery" } }
 
     assert_response :unprocessable_entity
     assert_equal "Benutzer konnte nicht erstellt werden", flash[:notice]
@@ -33,17 +33,17 @@ class UsersControllerTest < ActionDispatch::IntegrationTest
 
   test "create adds a user that can then log in" do
     login_as_owner
-    post users_path, params: { user: { name: "ACB", email: "acb@example.com", password: "Password" } }
+    post users_path, params: { user: { name: "ACB", email: "acb@example.com", password: "correct horse battery" } }
 
     assert_redirected_to users_path
-    post session_path, params: { name: "ACB", password: "Password" }
+    post session_path, params: { name: "ACB", password: "correct horse battery" }
 
     assert_redirected_to root_path
   end
 
   test "create persists role and telefon" do
     login_as_owner
-    post users_path, params: { user: { name: "Owner", email: "owner@example.com", telefon: "079", role: "owner", password: "Password" } }
+    post users_path, params: { user: { name: "Owner", email: "owner@example.com", telefon: "079", role: "owner", password: "correct horse battery" } }
     created = User.find_by(name: "Owner")
 
     assert_predicate created, :owner?
@@ -52,7 +52,7 @@ class UsersControllerTest < ActionDispatch::IntegrationTest
 
   test "edit renders the form" do
     login_as_owner
-    user = create(:user, name: "newuser", email: "email@mail.com", password: "password")
+    user = create(:user, name: "newuser", email: "email@mail.com")
     get edit_user_path(user)
 
     assert_response :success
@@ -60,26 +60,26 @@ class UsersControllerTest < ActionDispatch::IntegrationTest
 
   test "update changes the user" do
     login_as_owner
-    user = create(:user, name: "newuser", email: "email@mail.com", password: "password")
-    patch user_path(user), params: { user: { name: "NewName", email: "new@example.com", password: "NewPassword" } }
+    user = create(:user, name: "newuser", email: "email@mail.com", password: "the old passphrase")
+    patch user_path(user), params: { user: { name: "NewName", email: "new@example.com", password: "the new passphrase" } }
 
     assert_redirected_to users_path
-    assert User.authenticate("NewName", "NewPassword")
+    assert User.authenticate("NewName", "the new passphrase")
   end
 
   test "update with blank password keeps the existing one" do
     login_as_owner
-    user = create(:user, name: "newuser", email: "email@mail.com", password: "password")
+    user = create(:user, name: "newuser", email: "email@mail.com", password: "the existing passphrase")
     patch user_path(user), params: { user: { email: "changed@example.com", password: "", password_confirmation: "" } }
 
     assert_redirected_to users_path
     assert_equal "changed@example.com", user.reload.email
-    assert User.authenticate("newuser", "password")
+    assert User.authenticate("newuser", "the existing passphrase")
   end
 
   test "update a legacy user without a bcrypt digest and no new password" do
     login_as_owner
-    user = create(:user, name: "Legacy", email: "legacy@example.com", password: "temporary")
+    user = create(:user, name: "Legacy", email: "legacy@example.com", password: "a temporary passphrase")
     user.update_columns(password_digest: nil, salt: "s", hashed_password: User.legacy_hash("oldsecret", "s"))
     patch user_path(user), params: { user: { email: "newmail@example.com", password: "", password_confirmation: "" } }
 
@@ -89,16 +89,16 @@ class UsersControllerTest < ActionDispatch::IntegrationTest
 
   test "destroy removes the user" do
     login_as_owner
-    user = create(:user, name: "newuser", email: "email@mail.com", password: "password")
+    user = create(:user, name: "newuser", email: "email@mail.com", password: "correct horse battery")
     delete user_path(user)
 
     assert_redirected_to users_path
-    assert_not User.authenticate("newuser", "password")
+    assert_not User.authenticate("newuser", "correct horse battery")
   end
 
   test "destroying a user with reservations is rejected gracefully" do
     login_as_owner
-    user = create(:user, name: "Owner", password: "password")
+    user = create(:user, name: "Owner")
     create(:reservation, user: user)
 
     assert_no_difference -> { User.count } do

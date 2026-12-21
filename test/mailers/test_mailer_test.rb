@@ -2,14 +2,13 @@
 
 require "test_helper"
 
-# The SMTP credentials are stubbed so tests never depend on real secret values.
 class TestMailerTest < ActionMailer::TestCase
   STUB_FROM = "from@example.com"
 
   # --- From address / wiring -------------------------------------------------
 
   test "test_email is addressed to the recipient and from the configured address" do
-    stub_smtp_credentials
+    stub_smtp_credentials(from: STUB_FROM)
     mail = TestMailer.test_email("ziel@example.com")
 
     assert_equal [ "ziel@example.com" ], mail.to
@@ -40,13 +39,5 @@ class TestMailerTest < ActionMailer::TestCase
   test "sender name is Brüschhüsli INT on any other host" do
     assert_equal "Brüschhüsli INT",
                  ApplicationMailer.sender_display_name(development: false, request_host: "other.example", production_host: "prod.example")
-  end
-
-  private
-
-  def stub_smtp_credentials(production_host: "prod.example")
-    smtp = Struct.new(:from, :production_host, keyword_init: true)
-                 .new(from: STUB_FROM, production_host: production_host)
-    Rails.application.credentials.stubs(:smtp).returns(smtp)
   end
 end

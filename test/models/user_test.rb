@@ -8,6 +8,7 @@
 #  email                  :string(255)
 #  has_to_change_password :boolean
 #  hashed_password        :string(255)
+#  last_weak_pw_notice_at :datetime
 #  name                   :string(255)
 #  password_digest        :string(255)
 #  role                   :string(255)      default("member"), not null
@@ -47,25 +48,25 @@ class UserTest < ActiveSupport::TestCase
 
   test "a saved user stores its password hashed, not in clear text" do
     user = FactoryBot.build(:user, name: "Stefan", email: "test@mail.com")
-    user.password = "test1234"
+    user.password = "correct horse battery"
     user.save
     dbuser = User.find_by(name: "Stefan")
 
     assert dbuser
-    assert_not dbuser.password == "test1234"
+    assert_not dbuser.password == "correct horse battery"
   end
 
   test "authentication with the correct password passes" do
     user = FactoryBot.build(:user, name: "Stefan", email: "test@mail.com")
-    user.password = "test1234"
+    user.password = "correct horse battery"
     user.save
 
-    assert User.authenticate("Stefan", "test1234")
+    assert User.authenticate("Stefan", "correct horse battery")
   end
 
   test "authentication with a wrong password is rejected" do
     user = FactoryBot.build(:user, name: "Stefan", email: "test@mail.com")
-    user.password = "test1234"
+    user.password = "correct horse battery"
     user.save
 
     assert_not User.authenticate("Stefan", "test")
@@ -73,17 +74,17 @@ class UserTest < ActiveSupport::TestCase
 
   test "authentication with no password is rejected" do
     user = FactoryBot.build(:user, name: "Stefan", email: "test@mail.com")
-    user.password = "test1234"
+    user.password = "correct horse battery"
     user.save
 
     assert_not User.authenticate("Stefan", "")
   end
 
   test "authenticate works by name or by email" do
-    create(:user, name: "Dora", email: "dora@example.com", password: "secret123")
+    create(:user, name: "Dora", email: "dora@example.com", password: "correct horse battery")
 
-    assert User.authenticate("Dora", "secret123")
-    assert User.authenticate("dora@example.com", "secret123")
+    assert User.authenticate("Dora", "correct horse battery")
+    assert User.authenticate("dora@example.com", "correct horse battery")
     assert_not User.authenticate("Dora", "wrong")
   end
 
@@ -158,20 +159,31 @@ class UserTest < ActiveSupport::TestCase
 
   test "non-blank password populates the digest" do
     user = User.new(name: "Set", email: "set@example.com")
-    user.password = "secret"
+    user.password = "correct horse battery"
 
     assert_predicate user.password_digest, :present?
   end
 
   test "password confirmation must match when present" do
     user = build(:user)
-    user.password = "secret"
-    user.password_confirmation = "different"
+    user.password = "correct horse battery"
+    user.password_confirmation = "a different passphrase"
 
     assert_not user.valid?
     assert_predicate user.errors[:password_confirmation], :present?
 
-    user.password_confirmation = "secret"
+    user.password_confirmation = "correct horse battery"
+
+    assert_predicate user, :valid?
+  end
+
+  test "a new password needs at least 12 characters" do
+    user = build(:user, password: "a" * 11)
+
+    assert_not user.valid?
+    assert_predicate user.errors[:password], :present?
+
+    user.password = "a" * 12
 
     assert_predicate user, :valid?
   end
@@ -187,7 +199,7 @@ class UserTest < ActiveSupport::TestCase
 
   test "setting a new password clears the legacy hash" do
     user = make_legacy_user("oldsecret")
-    user.update!(password: "brandnew")
+    user.update!(password: "the new passphrase")
 
     assert_nil user.salt
     assert_nil user.hashed_password
@@ -266,7 +278,7 @@ class UserTest < ActiveSupport::TestCase
   private
 
   def make_legacy_user(password, salt: "legacy-salt")
-    user = User.create!(name: "Legacy", email: "legacy@example.com", password: "temporary")
+    user = User.create!(name: "Legacy", email: "legacy@example.com", password: "a temporary passphrase")
     user.update_columns(password_digest: nil, salt: salt,
                         hashed_password: User.legacy_hash(password, salt))
     user

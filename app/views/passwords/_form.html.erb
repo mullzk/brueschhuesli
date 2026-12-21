@@ -1,0 +1,18 @@
+<%= form_with scope: :user, url: password_path, method: :patch do |form| %>
+<table class="reservation-detail">
+  <tr>
+    <td class="legend">Altes Passwort:</td>
+    <td class="data"><%= password_field_tag :old_password, nil, autocomplete: "current-password" %></td>
+  </tr>
+  <tr>
+    <td class="legend">Neues Passwort:</td>
+    <td class="data"><%= form.password_field :password, size: 40, autocomplete: "new-password" %></td>
+  </tr>
+  <tr>
+    <td class="legend">Bestätigen:</td>
+    <td class="data"><%= form.password_field :password_confirmation, size: 40, autocomplete: "new-password" %></td>
+  </tr>
+  <tr><td></td><td class="data"><%= render "shared/passphrase_hint" %></td></tr>
+</table>
+<%= submit_tag "Speichern", class: "submit" %>
+<% end %>

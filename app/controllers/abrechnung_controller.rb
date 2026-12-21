@@ -29,7 +29,7 @@ class AbrechnungController < ApplicationController
   private
 
   def require_abrechnung_access
-    deny_access if current_user.external?
+    deny_access unless current_user.may_see_billing?
   end
 
   def respond_to_html_and_excel(filename)

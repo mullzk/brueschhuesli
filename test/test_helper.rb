@@ -30,13 +30,23 @@ class ActiveSupport::TestCase
   def on(iso_formatted_date)
     Date.parse(iso_formatted_date)
   end
+
+  # CI has no master key, so every test that sends a mail needs these stubbed.
+  def stub_smtp_credentials(from: "admin@example.com", production_host: "prod.example")
+    smtp = Struct.new(:from, :production_host, keyword_init: true).new(from: from, production_host: production_host)
+    Rails.application.credentials.stubs(:smtp).returns(smtp)
+  end
 end
 
 class ActionDispatch::IntegrationTest
+  # Every login counts toward the address rate limit, which would otherwise
+  # pile up across the whole suite and start rejecting logins.
+  setup { Rails.configuration.x.security_store.clear }
+
   # Creates a user and signs it in through the real login flow. Returns the
   # user. Defaults to a member; tests that need elevated rights call
   # login_as_owner.
-  def login_as_user(name: "Session User", email: "session-user@example.com", password: "password", role: :member)
+  def login_as_user(name: "Session User", email: "session-user@example.com", password: "correct horse battery", role: :member)
     user = create(:user, name: name, email: email, password: password, role: role)
     post session_path, params: { name: name, password: password }
     user

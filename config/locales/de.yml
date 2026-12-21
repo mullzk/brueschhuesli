@@ -22,6 +22,7 @@ de:
       present: muss leer sein
       required: muss ausgewählt werden
       taken: ist bereits vergeben
+      too_short: ist zu kurz (weniger als %{count} Zeichen)
   activerecord:
     attributes:
       user:

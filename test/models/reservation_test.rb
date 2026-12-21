@@ -27,7 +27,7 @@ require "test_helper"
 
 class ReservationTest < ActiveSupport::TestCase
   setup do
-    @user = FactoryBot.create(:user, name: "Hans", password: "test1234")
+    @user = FactoryBot.create(:user, name: "Hans")
   end
 
   test "a reservation finishing after it starts is valid" do

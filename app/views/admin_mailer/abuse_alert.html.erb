@@ -1,0 +1,39 @@
+<p>Hallo Admin</p>
+
+<p>Seit <%= @since.utc.strftime("%d.%m.%Y %H:%M UTC") %> wurden <%= @count %> Anfragen
+zum Zurücksetzen des Passworts verworfen, die auf bestehende Konten zielten.
+Das deutet auf einen gezielten Versuch hin, Reset-Mails an echte Konten
+auszulösen.</p>
+
+<p>Vorfälle (die letzten <%= @incidents.size %>):</p>
+
+<table>
+  <tr>
+    <th>Zeitpunkt</th>
+    <th>Grund</th>
+    <th>IP-Adresse</th>
+    <th>Konto</th>
+  </tr>
+  <% @incidents.each do |incident| %>
+    <tr>
+      <td><%= incident.at.utc.strftime("%d.%m.%Y %H:%M:%S UTC") %></td>
+      <td><%= incident.reason_description %></td>
+      <td><%= incident.ip %></td>
+      <td><%= incident.user_name %></td>
+    </tr>
+  <% end %>
+</table>
+
+<p><strong>Auswirkung:</strong> Alle diese Anfragen wurden verworfen, es wurde
+keine Reset-Mail verschickt. Die Absender haben dieselbe neutrale Antwort
+erhalten wie bei einer echten Anfrage.</p>
+
+<p><strong>Mögliche nächste Schritte:</strong></p>
+<ul>
+  <li>Nichts tun, solange keine weiteren Alarme kommen.</li>
+  <li>Eine wiederkehrende IP-Adresse in nginx sperren.</li>
+  <li>Die betroffenen User fragen, ob sie selbst einen Reset versucht haben.</li>
+  <li>Details im App-Log nachsehen (Zeilen „Password reset request dropped“).</li>
+</ul>
+
+<p>Diese Mail wird höchstens einmal in <%= @cooldown_minutes %> Minuten verschickt.</p>

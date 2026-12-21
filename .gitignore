@@ -24,8 +24,8 @@
 .env.test
 roadmap.md
 
-# Throwaway UI prototypes and local design docs.
-/prototypes/
+# Local roadmap, specs and throwaway UI prototypes.
+/plan/
 *.local.md
 
 .DS_Store

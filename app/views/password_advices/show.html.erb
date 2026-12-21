@@ -1,0 +1,10 @@
+<fieldset>
+  <legend>Hinweis zum Passwort</legend>
+  <p>Dieses Passwort ist kürzer als heute empfohlen (mind. 12 Zeichen). <br>
+  Es ist ratsam, ein stärkeres/längeres Passwort zu setzen.</p>
+  <p>
+    <%= link_to "Überspringen, direkt zum Kalender", root_path %>
+  </p>
+  <p class="password-advice-note">Das bisherige Passwort funktioniert weiterhin. Die Frage wird zwischendurch wieder auftauchen.</p>
+  <%= render "passwords/form" %>
+</fieldset>

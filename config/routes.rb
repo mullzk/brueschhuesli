@@ -11,9 +11,13 @@ Rails.application.routes.draw do
   resource :session, only: %i[new create destroy]
   # Keep the old login URL working for existing bookmarks.
   get "login/login", to: redirect("/session/new")
+  get "locallogin/:name", to: "local_logins#show", as: :local_login
+  post "locallogin/:name", to: "local_logins#create"
 
   resources :users, except: :show
   resource :password, only: %i[edit update]
+  resource :password_reset, only: %i[new create edit update]
+  resource :password_advice, only: :show
   get "abrechnung/index"
   get "abrechnung/jahresstatistik"
   get "abrechnung/detailliste"

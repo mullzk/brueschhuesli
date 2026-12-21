@@ -8,6 +8,7 @@
 #  email                  :string(255)
 #  has_to_change_password :boolean
 #  hashed_password        :string(255)
+#  last_weak_pw_notice_at :datetime
 #  name                   :string(255)
 #  password_digest        :string(255)
 #  role                   :string(255)      default("member"), not null
@@ -32,6 +33,6 @@ FactoryBot.define do
   factory :user do
     sequence(:name) { |n| "Test-User #{n}" }
     sequence(:email) { |n| "user#{n}@example.com" }
-    password { "test1234" }
+    password { "correct horse battery" }
   end
 end

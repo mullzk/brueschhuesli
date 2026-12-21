@@ -4,7 +4,7 @@ require "test_helper"
 
 class AbrechnungControllerTest < ActionDispatch::IntegrationTest
   def setup
-    @user = FactoryBot.create(:user, name: "User", email: "test@mail.com", password: "test1234")
+    @user = FactoryBot.create(:user, name: "User", email: "test@mail.com")
     @reservation = FactoryBot.create(:reservation, user: @user, start: (DateTime.now - 3.days), finish: DateTime.now, type_of_reservation: Reservation::KURZAUFENTHALT)
   end
 

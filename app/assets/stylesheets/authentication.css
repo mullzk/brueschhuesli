@@ -1,0 +1,24 @@
+/* authentication module - login, logout, password reset, and account creation */
+
+.form-aside {
+    position: absolute;
+    left: -10000px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+}
+
+.antibot-notice,
+.local-login-hint {
+    max-width: 60ch;
+}
+
+.password-advice-note {
+    color: var(--muted);
+}
+
+.passphrase-hint {
+    max-width: 60ch;
+    font-size: smaller;
+    color: var(--muted);
+}

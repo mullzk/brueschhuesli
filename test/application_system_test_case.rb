@@ -30,6 +30,10 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   # into later tests. Reset to desktop before each; mobile tests opt in.
   setup { resize_to(:desktop) }
 
+  # Every login counts toward the address rate limit, which would otherwise
+  # pile up across the whole suite and start rejecting logins.
+  setup { Rails.configuration.x.security_store.clear }
+
   def resize_to(size)
     width, height = SCREEN_SIZES.fetch(size)
     page.driver.browser.manage.window.resize_to(width, height)
