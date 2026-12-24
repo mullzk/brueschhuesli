@@ -49,6 +49,7 @@ class User < ApplicationRecord
 
   has_many :reservations, dependent: :restrict_with_error
   has_many :sessions, dependent: :destroy
+  has_many :passkeys, dependent: :destroy
   has_many :dependents, class_name: "User", foreign_key: :responsible_user_id,
                         inverse_of: :responsible_user, dependent: :restrict_with_error
   belongs_to :responsible_user, class_name: "User", optional: true
@@ -94,6 +95,10 @@ class User < ApplicationRecord
   end
 
   def may_change_password?
+    !shared_account?
+  end
+
+  def may_use_passkeys?
     !shared_account?
   end
 

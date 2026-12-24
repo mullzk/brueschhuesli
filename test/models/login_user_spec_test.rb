@@ -195,6 +195,66 @@ class LoginUserModelSpecTest < ActiveSupport::TestCase
     end
   end
 
+  test "everyone except the house login may use passkeys" do
+    assert_equal %w[owner member external], roles_where(&:may_use_passkeys?)
+  end
+
+  test "a passkey needs an external id, a public key and a nickname" do
+    passkey = build(:passkey, external_id: nil, public_key: nil, nickname: "")
+
+    assert_not passkey.valid?
+    assert_equal %i[external_id nickname public_key], passkey.errors.attribute_names.sort
+  end
+
+  test "an external id is unique across all users" do
+    create(:passkey, external_id: "the same credential")
+    passkey = build(:passkey, external_id: "the same credential")
+
+    assert_not passkey.valid?
+    assert_includes passkey.errors.attribute_names, :external_id
+  end
+
+  test "an external id longer than 255 characters is rejected" do
+    assert_not build(:passkey, external_id: "a" * 256).valid?
+    assert_predicate build(:passkey, external_id: "a" * 255), :valid?
+  end
+
+  test "the house login cannot hold a passkey" do
+    passkey = build(:passkey, user: build(:user, role: "shared_account"))
+
+    assert_not passkey.valid?
+    assert_includes passkey.errors.attribute_names, :user
+  end
+
+  test "a new passkey starts with a sign count of zero and has never been used" do
+    passkey = create(:passkey)
+
+    assert_equal 0, passkey.sign_count
+    assert_nil passkey.last_used_at
+  end
+
+  test "the sign count holds the full unsigned 32-bit range" do
+    passkey = create(:passkey, sign_count: (2**32) - 1)
+
+    assert_equal (2**32) - 1, passkey.reload.sign_count
+  end
+
+  test "a user can hold several passkeys, even with the same nickname" do
+    user = create(:user)
+    create(:passkey, user: user, nickname: "iPhone")
+    create(:passkey, user: user, nickname: "iPhone")
+
+    assert_equal 2, user.passkeys.count
+  end
+
+  test "deleting a user deletes their passkeys" do
+    passkey = create(:passkey)
+
+    passkey.user.destroy!
+
+    assert_not Passkey.exists?(passkey.id)
+  end
+
   private
 
   def roles_where(&)
