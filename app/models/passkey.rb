@@ -27,7 +27,8 @@ class Passkey < ApplicationRecord
   belongs_to :user
 
   validates :external_id, presence: true, uniqueness: true, length: { maximum: 255 }
-  validates :public_key, :nickname, presence: true
+  validates :public_key, presence: true
+  validates :nickname, presence: true, length: { maximum: 255 }
   validate :user_must_be_allowed_to_use_passkeys
 
   private

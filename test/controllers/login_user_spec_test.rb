@@ -893,7 +893,200 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
     assert_redirected_to root_path
   end
 
+  test "passkey registration requires a login" do
+    get new_passkey_registration_path, as: :json
+
+    assert_redirected_to new_session_path
+
+    post passkey_registration_path, params: { credential: browser_credential, nickname: "iPhone" }, as: :json
+
+    assert_redirected_to new_session_path
+  end
+
+  test "the house login cannot register a passkey" do
+    login_as_user(role: :shared_account)
+    WebAuthn::RelyingParty.any_instance.expects(:verify_registration).never
+
+    get new_passkey_registration_path, as: :json
+
+    assert_access_denied
+
+    post passkey_registration_path, params: { credential: browser_credential, nickname: "iPhone" }, as: :json
+
+    assert_access_denied
+    assert_equal 0, Passkey.count
+  end
+
+  test "the first registration options give the user a lasting webauthn handle" do
+    user = login_as_user
+
+    first = request_registration_options
+    second = request_registration_options
+
+    assert_predicate user.reload.webauthn_id, :present?
+    assert_equal user.webauthn_id, first.dig("user", "id")
+    assert_equal user.webauthn_id, second.dig("user", "id")
+  end
+
+  test "the registration options ask for a discoverable, verified passkey for this site" do
+    login_as_user(name: "Anna Muster")
+
+    options = request_registration_options
+
+    assert_equal({ "id" => "www.example.com", "name" => "Brüschhüsli" }, options["rp"])
+    assert_equal "Anna Muster", options.dig("user", "name")
+    assert_equal "Anna Muster", options.dig("user", "displayName")
+    assert_equal "required", options.dig("authenticatorSelection", "residentKey")
+    assert_equal "required", options.dig("authenticatorSelection", "userVerification")
+    assert_equal "none", options["attestation"]
+    assert_predicate options["challenge"], :present?
+  end
+
+  test "the relying party id leaves out the port" do
+    host! "brueschhuesli.test:3000"
+    login_as_user
+
+    assert_equal "brueschhuesli.test", request_registration_options.dig("rp", "id")
+  end
+
+  test "the registration options exclude the user's own passkeys only" do
+    user = login_as_user
+    create(:passkey, user: user, external_id: "own-credential")
+    create(:passkey, external_id: "someone-elses-credential")
+
+    excluded = request_registration_options["excludeCredentials"].pluck("id")
+
+    assert_equal [ "own-credential" ], excluded
+  end
+
+  test "a verified registration stores the passkey" do
+    user = login_as_user
+    request_registration_options
+    accept_registration(id: "new-credential", public_key: "raw cose key".b, sign_count: 7)
+
+    post passkey_registration_path, params: { credential: browser_credential, nickname: "Annas iPhone" }, as: :json
+
+    assert_response :created
+    passkey = user.passkeys.sole
+
+    assert_equal({ "id" => passkey.id, "nickname" => "Annas iPhone" }, response.parsed_body)
+    assert_equal "new-credential", passkey.external_id
+    assert_equal "raw cose key".b, Base64.urlsafe_decode64(passkey.public_key)
+    assert_equal 7, passkey.sign_count
+  end
+
+  test "the registration is verified against the issued challenge and requires user verification" do
+    login_as_user
+    issued = request_registration_options["challenge"]
+    WebAuthn::RelyingParty.any_instance.expects(:verify_registration)
+                          .with(anything, issued, user_verification: true)
+                          .returns(verified_credential)
+
+    post passkey_registration_path, params: { credential: browser_credential, nickname: "iPhone" }, as: :json
+
+    assert_response :created
+  end
+
+  test "a registration challenge can be used only once" do
+    user = login_as_user
+    request_registration_options
+    accept_registration(id: "first-credential")
+    post passkey_registration_path, params: { credential: browser_credential, nickname: "iPhone" }, as: :json
+
+    accept_registration(id: "replayed-credential")
+    post passkey_registration_path, params: { credential: browser_credential, nickname: "iPhone" }, as: :json
+
+    assert_registration_rejected
+    assert_equal [ "first-credential" ], user.passkeys.pluck(:external_id)
+  end
+
+  test "a registration without requested options is rejected unverified" do
+    login_as_user
+    WebAuthn::RelyingParty.any_instance.expects(:verify_registration).never
+
+    post passkey_registration_path, params: { credential: browser_credential, nickname: "iPhone" }, as: :json
+
+    assert_registration_rejected
+  end
+
+  test "a registration that fails verification is rejected and uses up the challenge" do
+    user = login_as_user
+    request_registration_options
+    WebAuthn::RelyingParty.any_instance.stubs(:verify_registration).raises(WebAuthn::ChallengeVerificationError)
+
+    post passkey_registration_path, params: { credential: browser_credential, nickname: "iPhone" }, as: :json
+
+    assert_registration_rejected
+
+    accept_registration(id: "late-credential")
+    post passkey_registration_path, params: { credential: browser_credential, nickname: "iPhone" }, as: :json
+
+    assert_registration_rejected
+    assert_empty user.passkeys
+  end
+
+  test "a passkey already registered elsewhere is rejected" do
+    create(:passkey, external_id: "taken-credential")
+    user = login_as_user
+    request_registration_options
+    accept_registration(id: "taken-credential")
+
+    post passkey_registration_path, params: { credential: browser_credential, nickname: "iPhone" }, as: :json
+
+    assert_registration_rejected
+    assert_empty user.passkeys
+  end
+
+  test "without a nickname the passkey is named after the device" do
+    login_as_user
+
+    {
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15" => "iPhone",
+      "Mozilla/5.0 (iPad; CPU OS 18_2 like Mac OS X) AppleWebKit/605.1.15" => "iPad",
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15" => "Mac",
+      "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36" => "Android",
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" => "Windows",
+      "curl/8.7.1" => "Passkey"
+    }.each_with_index do |(user_agent, nickname), index|
+      assert_equal nickname, register_without_nickname(user_agent, "credential-#{index}").nickname, user_agent
+    end
+  end
+
   private
+
+  def request_registration_options
+    get new_passkey_registration_path, as: :json
+
+    assert_response :success
+    response.parsed_body
+  end
+
+  def browser_credential
+    { "id" => "from-the-browser", "type" => "public-key", "response" => {} }
+  end
+
+  def verified_credential(id: "new-credential", public_key: "raw cose key".b, sign_count: 0)
+    stub(id: id, public_key: Base64.urlsafe_encode64(public_key, padding: false), sign_count: sign_count)
+  end
+
+  def accept_registration(**)
+    WebAuthn::RelyingParty.any_instance.stubs(:verify_registration).returns(verified_credential(**))
+  end
+
+  def register_without_nickname(user_agent, external_id)
+    request_registration_options
+    accept_registration(id: external_id)
+    post passkey_registration_path, params: { credential: browser_credential },
+                                    headers: { "User-Agent" => user_agent }, as: :json
+
+    assert_response :created
+    Passkey.find_by!(external_id: external_id)
+  end
+
+  def assert_registration_rejected
+    assert_response :unprocessable_content
+    assert_equal({ "error" => "Der Passkey konnte nicht registriert werden." }, response.parsed_body)
+  end
 
   def log_in_locally(name, token)
     post local_login_path(name), params: { password: token }

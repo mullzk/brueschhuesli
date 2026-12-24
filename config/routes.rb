@@ -18,6 +18,7 @@ Rails.application.routes.draw do
   resource :password, only: %i[edit update]
   resource :password_reset, only: %i[new create edit update]
   resource :password_advice, only: :show
+  resource :passkey_registration, only: %i[new create]
   get "abrechnung/index"
   get "abrechnung/jahresstatistik"
   get "abrechnung/detailliste"

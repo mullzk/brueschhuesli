@@ -102,6 +102,12 @@ class User < ApplicationRecord
     !shared_account?
   end
 
+  def ensure_webauthn_id
+    # Users with otherwise invalid legacy data must still be able to register.
+    update_columns(webauthn_id: WebAuthn.generate_user_id) if webauthn_id.blank? # rubocop:disable Rails/SkipsModelValidations
+    webauthn_id
+  end
+
   def self.find_by_login(login)
     login = login.to_s.strip
     return nil if login.empty?
