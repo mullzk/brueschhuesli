@@ -177,6 +177,24 @@ class LoginUserModelSpecTest < ActiveSupport::TestCase
     assert_equal %w[owner member external], roles_where(&:may_change_password?)
   end
 
+  test "a new user has no webauthn handle until a first passkey is registered" do
+    assert_nil create(:user).webauthn_id
+  end
+
+  test "many users without a passkey can coexist without a webauthn handle" do
+    create(:user)
+
+    assert_nothing_raised { create(:user) }
+  end
+
+  test "two users cannot share the same webauthn handle" do
+    create(:user, webauthn_id: "the same handle")
+
+    assert_raises(ActiveRecord::RecordNotUnique) do
+      create(:user, webauthn_id: "the same handle")
+    end
+  end
+
   private
 
   def roles_where(&)

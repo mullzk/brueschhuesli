@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_06_160000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_090000) do
   create_table "reservations", charset: "utf8mb4", collation: "utf8mb4_uca1400_ai_ci", force: :cascade do |t|
     t.bigint "user_id"
     t.text "comment"
@@ -45,9 +45,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_160000) do
     t.string "role", default: "member", null: false
     t.bigint "responsible_user_id"
     t.datetime "last_weak_pw_notice_at"
+    t.string "webauthn_id"
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["name"], name: "index_users_on_name", unique: true
     t.index ["responsible_user_id"], name: "index_users_on_responsible_user_id"
+    t.index ["webauthn_id"], name: "index_users_on_webauthn_id", unique: true
   end
 
   add_foreign_key "reservations", "users"

@@ -17,12 +17,14 @@
 #  created_at             :datetime         not null
 #  updated_at             :datetime         not null
 #  responsible_user_id    :bigint
+#  webauthn_id            :string(255)
 #
 # Indexes
 #
 #  index_users_on_email                (email) UNIQUE
 #  index_users_on_name                 (name) UNIQUE
 #  index_users_on_responsible_user_id  (responsible_user_id)
+#  index_users_on_webauthn_id          (webauthn_id) UNIQUE
 #
 # Foreign Keys
 #
