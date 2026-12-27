@@ -84,21 +84,17 @@ a.calendar__cell:hover {
   user-select: none;
 }
 
+.calendar__cell--occupied {
+  background: var(--tint);
+}
+
 .calendar__cell--free:hover,
 .calendar__cell--occupied:hover {
   background: var(--tint);
 }
 
-.calendar__cell--occupied {
-  background: var(--tint);
-}
-
 .calendar__cell--out {
   background: var(--out);
-}
-
-.calendar__cell--out .calendar__num {
-  color: var(--out-num);
 }
 
 .calendar__cell--today {
@@ -108,6 +104,10 @@ a.calendar__cell:hover {
 .calendar__num {
   font-size: 0.82rem;
   color: var(--muted);
+}
+
+.calendar__cell--out .calendar__num {
+  color: var(--out-num);
 }
 
 .calendar__cell--today .calendar__num {
@@ -157,6 +157,13 @@ a.calendar__cell:hover {
   height: var(--bar-h-single);
 }
 
+.calendar__bar-name {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* A one-column bar with no time line (month/week boundary) wraps its name. */
 .calendar__bar--narrow:not(.calendar__bar--day) .calendar__bar-name {
   white-space: normal;
@@ -176,13 +183,6 @@ a.calendar__cell:hover {
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
   margin-right: 0;
-}
-
-.calendar__bar-name {
-  max-width: 100%;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .calendar__bar-time {

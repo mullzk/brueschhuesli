@@ -102,9 +102,9 @@ export default class extends Controller {
   }
 
   clearHighlight() {
-    this.cells().forEach((cell) =>
-      cell.classList.remove("calendar__cell--selecting"),
-    )
+    this.cells().forEach((cell) => {
+      cell.classList.remove("calendar__cell--selecting")
+    })
   }
 
   cells() {
