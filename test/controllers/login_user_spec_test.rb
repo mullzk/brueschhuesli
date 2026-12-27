@@ -1595,7 +1595,122 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
     assert_redirected_to root_path
   end
 
+  test "the password forms carry an empty passkey support field for the browser to fill" do
+    user = login_as_user
+
+    [ edit_password_path, password_advice_path, edit_password_reset_path(token: user.password_reset_token) ].each do |path|
+      get path
+
+      fields = css_select("form input[type=hidden][name=passkeys_supported]")
+
+      assert_equal 1, fields.size, path
+      assert_empty fields.first["value"].to_s, path
+    end
+  end
+
+  test "a password change in a browser with passkey support offers a passkey next" do
+    login_as_user(password: "the old passphrase")
+
+    change_password(from: "the old passphrase", to: "a fresh long passphrase", passkeys_supported: "1")
+
+    assert_redirected_to passkey_nudge_path
+    assert_equal "Passwort geändert", flash[:notice]
+  end
+
+  test "a password change without passkey support goes straight to the calendar" do
+    login_as_user(password: "the old passphrase")
+
+    change_password(from: "the old passphrase", to: "a fresh long passphrase", passkeys_supported: "")
+
+    assert_redirected_to root_path
+  end
+
+  test "a password change of a user who already has a passkey goes straight to the calendar" do
+    user = login_as_user(password: "the old passphrase")
+    create(:passkey, user: user)
+
+    change_password(from: "the old passphrase", to: "a fresh long passphrase", passkeys_supported: "1")
+
+    assert_redirected_to root_path
+  end
+
+  test "completing a reset in a browser with passkey support offers a passkey to the logged in user" do
+    user = create(:user)
+
+    complete_reset(token: user.password_reset_token, password: "a fresh long passphrase", passkeys_supported: "1")
+
+    assert_redirected_to passkey_nudge_path
+    assert_equal "Passwort gesetzt.", flash[:notice]
+    follow_redirect!
+
+    assert_response :success
+  end
+
+  test "completing a reset of a user who already has a passkey goes straight to the calendar" do
+    user = create(:user)
+    create(:passkey, user: user)
+
+    complete_reset(token: user.password_reset_token, password: "a fresh long passphrase", passkeys_supported: "1")
+
+    assert_redirected_to root_path
+  end
+
+  test "completing a reset of the house login goes straight to the calendar" do
+    house = create(:user, role: :shared_account)
+
+    complete_reset(token: house.password_reset_token, password: "a fresh long passphrase", passkeys_supported: "1")
+
+    assert_redirected_to root_path
+  end
+
+  test "the passkey offer requires a login" do
+    get passkey_nudge_path
+
+    assert_redirected_to new_session_path
+  end
+
+  test "the house login gets no passkey offer" do
+    login_as_user(role: :shared_account)
+
+    get passkey_nudge_path
+
+    assert_access_denied
+  end
+
+  test "the passkey offer explains passkeys and lets the user skip to the calendar" do
+    login_as_user
+
+    get passkey_nudge_path
+
+    assert_response :success
+    assert_select "h1, h2, legend", text: "Passkey einrichten?"
+    assert_match "Noch einfacher und sicherer als ein Passwort: " \
+                 "Anmelden per Fingerabdruck, Gesichtserkennung oder Geräte-Code.", response.body
+    assert_match "Das Passwort bleibt gültig.", response.body
+    assert_select "a[href=?]", root_path, text: "Überspringen, direkt zum Kalender"
+  end
+
+  test "the passkey offer registers through a hidden button and then leads to the calendar" do
+    login_as_user
+
+    get passkey_nudge_path
+
+    assert_select "[hidden][data-controller=passkey-registration]" \
+                  "[data-passkey-registration-options-url-value=?][data-passkey-registration-url-value=?]" \
+                  "[data-passkey-registration-redirect-url-value=?]",
+                  new_passkey_registration_path, passkey_registration_path, root_path do
+      assert_select "button", text: "Passkey einrichten"
+    end
+  end
+
   private
+
+  def change_password(from:, to:, passkeys_supported:)
+    patch password_path, params: {
+      old_password: from, passkeys_supported: passkeys_supported,
+      user: { password: to, password_confirmation: to }
+    }
+  end
 
   def reserve(user, start, finish)
     create(:reservation, user: user, start: at(start), finish: at(finish))
@@ -1716,9 +1831,10 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
     ActionMailer::Base.deliveries.select { |mail| mail.to == [ "admin@example.com" ] }
   end
 
-  def complete_reset(token:, password:, confirmation: password)
+  def complete_reset(token:, password:, confirmation: password, passkeys_supported: "")
     patch password_reset_path, params: {
-      token: token, password_reset: { password: password, password_confirmation: confirmation }
+      token: token, passkeys_supported: passkeys_supported,
+      password_reset: { password: password, password_confirmation: confirmation }
     }
   end
 

@@ -1,0 +1,6 @@
+<fieldset>
+  <legend>Passkey einrichten?</legend>
+  <p>Noch einfacher und sicherer als ein Passwort: Anmelden per Fingerabdruck, Gesichtserkennung oder Geräte-Code. Das Passwort bleibt gültig.</p>
+  <%= render "passkeys/registration", label: "Passkey einrichten", redirect_url: root_path %>
+  <p><%= link_to "Überspringen, direkt zum Kalender", root_path %></p>
+</fieldset>

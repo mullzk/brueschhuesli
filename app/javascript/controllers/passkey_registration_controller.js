@@ -11,7 +11,7 @@ class RegistrationRejected extends Error {}
 
 export default class extends Controller {
   static targets = [ "button", "message" ]
-  static values = { optionsUrl: String, url: String }
+  static values = { optionsUrl: String, url: String, redirectUrl: String }
 
   connect() {
     this.element.hidden = !passkeysSupported()
@@ -23,10 +23,18 @@ export default class extends Controller {
     try {
       const credential = await navigator.credentials.create({ publicKey: await this.fetchOptions() })
       await this.save(credential)
-      window.location.reload()
+      this.leave()
     } catch (error) {
       this.messageTarget.textContent = this.failureMessage(error)
       this.buttonTarget.disabled = false
+    }
+  }
+
+  leave() {
+    if (this.hasRedirectUrlValue) {
+      window.location.assign(this.redirectUrlValue)
+    } else {
+      window.location.reload()
     }
   }
 

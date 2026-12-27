@@ -6,7 +6,7 @@ class LoginUserSystemSpecTest < ApplicationSystemTestCase
   setup { stub_smtp_credentials }
   teardown { teardown_steps.each(&:call) }
 
-  test "a user resets a forgotten password and lands logged in" do
+  test "a user resets a forgotten password, lands logged in and may skip the passkey offer" do
     user = create(:user, email: "smoke@example.com")
     visit new_session_path
     click_on "Passwort vergessen?"
@@ -23,8 +23,29 @@ class LoginUserSystemSpecTest < ApplicationSystemTestCase
     fill_in "Passwort bestätigen", with: "a fresh long passphrase"
     click_on "Passwort setzen"
 
+    assert_text "Passwort gesetzt."
+    assert_text "Passkey einrichten?"
+
+    click_on "Überspringen, direkt zum Kalender"
+
     assert_selector ".calendar"
     assert_current_path root_path
+  end
+
+  test "a password change offers a passkey and leads to the calendar once one is added" do
+    use_virtual_authenticator
+    user = sign_in_as(password: "secret-password")
+    visit edit_password_path
+    change_password(from: "secret-password", to: "a fresh long passphrase")
+
+    assert_text "Passwort geändert"
+    assert_text "Passkey einrichten?"
+
+    click_on "Passkey einrichten"
+
+    assert_selector ".calendar"
+    assert_current_path root_path
+    assert_equal 1, user.passkeys.count
   end
 
   test "the house QR link logs in and lands on the calendar" do
@@ -162,6 +183,11 @@ class LoginUserSystemSpecTest < ApplicationSystemTestCase
     assert_no_link href: passkeys_path
     assert_no_text "Passkey"
 
+    change_password(from: "secret-password", to: "a fresh long passphrase")
+
+    assert_selector ".calendar"
+    assert_current_path root_path
+
     visit passkeys_path
 
     assert_no_button "Passkey hinzufügen"
@@ -195,6 +221,13 @@ class LoginUserSystemSpecTest < ApplicationSystemTestCase
     click_on "Passkey hinzufügen"
 
     assert_text "noch nie"
+  end
+
+  def change_password(from:, to:)
+    fill_in "Altes Passwort", with: from
+    fill_in "Neues Passwort", with: to
+    fill_in "Bestätigen", with: to
+    click_on "Speichern"
   end
 
   def pretend_browser_lacks(function)

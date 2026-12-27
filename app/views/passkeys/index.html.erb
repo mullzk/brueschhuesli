@@ -31,11 +31,6 @@
   </ul>
 <% end %>
 
-<div hidden data-controller="passkey-registration"
-     data-passkey-registration-options-url-value="<%= new_passkey_registration_path %>"
-     data-passkey-registration-url-value="<%= passkey_registration_path %>">
-  <button type="button" data-passkey-registration-target="button" data-action="passkey-registration#register">Passkey hinzufügen</button>
-  <p class="passkey-message" role="status" data-passkey-registration-target="message"></p>
-</div>
+<%= render "passkeys/registration", label: "Passkey hinzufügen" %>
 
 <p><%= link_to "Zurück zu „Meine Daten“", account_path %></p>

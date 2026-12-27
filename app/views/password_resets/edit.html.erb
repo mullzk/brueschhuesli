@@ -14,6 +14,7 @@
     <legend>Neues Passwort für <%= @user.name %></legend>
     <%= form_with scope: :password_reset, url: password_reset_path, method: :patch do |form| %>
       <%= hidden_field_tag :token, params[:token] %>
+      <%= hidden_field_tag :passkeys_supported, nil, data: { controller: "passkey-support-field" } %>
       <%# Lets password managers store the new password under the right account. %>
       <%= text_field_tag :username, @user.name, autocomplete: "username", readonly: true, hidden: true %>
       <table class="reservation-detail">

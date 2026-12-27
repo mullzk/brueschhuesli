@@ -1,4 +1,5 @@
 <%= form_with scope: :user, url: password_path, method: :patch do |form| %>
+<%= hidden_field_tag :passkeys_supported, nil, data: { controller: "passkey-support-field" } %>
 <table class="reservation-detail">
   <tr>
     <td class="legend"><%= label_tag :old_password, "Altes Passwort:" %></td>
