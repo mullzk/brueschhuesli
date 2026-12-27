@@ -255,7 +255,59 @@ class LoginUserModelSpecTest < ActiveSupport::TestCase
     assert_not Passkey.exists?(passkey.id)
   end
 
+  test "the overview holds running and upcoming reservations and the past ones begun this year" do
+    user = create(:user)
+    [
+      [ "2025-06-01 10:00", "2025-06-03 10:00" ],
+      [ "2025-12-30 10:00", "2026-01-02 10:00" ],
+      [ "2026-01-05 10:00", "2026-01-06 10:00" ],
+      [ "2026-02-01 10:00", "2026-02-02 10:00" ],
+      [ "2026-03-01 10:00", "2026-03-02 10:00" ],
+      [ "2026-04-01 10:00", "2026-04-02 10:00" ],
+      [ "2026-05-01 10:00", "2026-05-02 10:00" ],
+      [ "2026-05-20 10:00", "2026-05-21 10:00" ],
+      [ "2026-06-14 10:00", "2026-06-16 10:00" ],
+      [ "2026-08-01 10:00", "2026-08-03 10:00" ],
+      [ "2027-03-01 10:00", "2027-03-02 10:00" ]
+    ].each { |start, finish| reserve(user, start, finish) }
+
+    travel_to at("2026-06-15 12:00") do
+      assert_equal %w[2026-01-05 2026-02-01 2026-03-01 2026-04-01 2026-05-01 2026-05-20 2026-06-14 2026-08-01 2027-03-01],
+                   overview_start_days(user)
+    end
+  end
+
+  test "the overview reaches back to the last five past reservations across the year boundary" do
+    user = create(:user)
+    %w[2025-07-01 2025-08-01 2025-09-01 2025-10-01 2025-11-01 2025-12-01 2026-01-10].each do |day|
+      reserve(user, "#{day} 10:00", "#{day} 18:00")
+    end
+
+    travel_to at("2026-02-10 12:00") do
+      assert_equal %w[2025-09-01 2025-10-01 2025-11-01 2025-12-01 2026-01-10], overview_start_days(user)
+    end
+  end
+
+  test "the overview holds only the user's own reservations" do
+    user = create(:user)
+    reserve(user, "2026-06-20 10:00", "2026-06-21 10:00")
+    reserve(create(:user), "2026-06-22 10:00", "2026-06-23 10:00")
+    reserve(create(:user), "2026-06-01 10:00", "2026-06-02 10:00")
+
+    travel_to at("2026-06-15 12:00") do
+      assert_equal %w[2026-06-20], overview_start_days(user)
+    end
+  end
+
   private
+
+  def reserve(user, start, finish)
+    create(:reservation, user: user, start: at(start), finish: at(finish))
+  end
+
+  def overview_start_days(user)
+    Reservation.overview_for(user).map { |reservation| reservation.start.to_date.iso8601 }.sort
+  end
 
   def roles_where(&)
     User.roles.keys.select { |role| build(:user, role: role).then(&) }

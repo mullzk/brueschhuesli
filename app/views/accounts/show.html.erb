@@ -30,6 +30,9 @@
 <% end %>
 
 <ul class="account-links">
+  <% if current_user.may_reserve? %>
+    <li><%= link_to "Meine Reservationen", account_reservations_path %></li>
+  <% end %>
   <li><%= link_to "Passwort ändern", edit_password_path %></li>
   <li hidden data-controller="passkey-support"><%= link_to "Passkeys verwalten", passkeys_path %></li>
 </ul>

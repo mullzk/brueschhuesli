@@ -1314,7 +1314,103 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the reservation overview requires a login" do
+    get account_reservations_path
+
+    assert_redirected_to new_session_path
+  end
+
+  test "the house login has no reservation overview" do
+    login_as_user(role: :shared_account)
+
+    get account_reservations_path
+
+    assert_access_denied
+  end
+
+  test "externals have no reservation overview" do
+    external = create(:user, role: :external, responsible_user: create(:user, role: :owner))
+    log_in(external.name, "correct horse battery")
+
+    get account_reservations_path
+
+    assert_access_denied
+
+    get account_path
+
+    assert_select "a[href=?]", account_reservations_path, count: 0
+  end
+
+  test "the account page links to the reservation overview of owners and members" do
+    %i[owner member].each do |role|
+      login_as_user(name: "#{role} user", email: "#{role}@example.com", role: role)
+
+      get account_path
+
+      assert_select "a[href=?]", account_reservations_path, { text: "Meine Reservationen" }, role
+    end
+  end
+
+  test "the reservation overview lists upcoming reservations soonest first, then past ones latest first" do
+    user = login_as_user
+    reserve(user, "2026-03-01 10:00", "2026-03-02 10:00")
+    reserve(user, "2026-08-01 10:00", "2026-08-02 10:00")
+    reserve(user, "2026-05-01 10:00", "2026-05-02 10:00")
+    reserve(user, "2026-07-01 10:00", "2026-07-02 10:00")
+
+    travel_to(at("2026-06-15 12:00")) { get account_reservations_path }
+
+    assert_response :success
+    assert_select "h1", "Meine Reservationen"
+    assert_appear_in_order "Laufend und kommend", "01.07.2026 10:00", "01.08.2026 10:00",
+                           "Vergangen", "01.05.2026 10:00", "01.03.2026 10:00"
+  end
+
+  test "the reservation overview shows period, type and comment but no costs" do
+    user = login_as_user
+    create(:reservation, user: user, start: at("2026-07-01 10:00"), finish: at("2026-07-04 10:00"),
+                         type_of_reservation: Reservation::FERIENAUFENTHALT, is_exclusive: true, comment: "Mit Grosseltern")
+
+    travel_to(at("2026-06-15 12:00")) { get account_reservations_path }
+
+    assert_match "01.07.2026 10:00", response.body
+    assert_match "04.07.2026 10:00", response.body
+    assert_match "Ferienaufenthalt, exklusiv", response.body
+    assert_match "Mit Grosseltern", response.body
+    assert_no_match(/\d\.-/, response.body)
+  end
+
+  test "the reservation overview offers no way to edit" do
+    user = login_as_user
+    reservation = reserve(user, "2026-07-01 10:00", "2026-07-02 10:00")
+
+    travel_to(at("2026-06-15 12:00")) { get account_reservations_path }
+
+    assert_select "a[href=?]", edit_reservation_path(reservation), count: 0
+    assert_select "a[href=?]", reservation_path(reservation), count: 0
+  end
+
+  test "the reservation overview says so when there is nothing to list" do
+    login_as_user
+
+    get account_reservations_path
+
+    assert_response :success
+    assert_match "Keine Reservationen.", response.body
+  end
+
   private
+
+  def reserve(user, start, finish)
+    create(:reservation, user: user, start: at(start), finish: at(finish))
+  end
+
+  def assert_appear_in_order(*texts)
+    positions = texts.map { |text| response.body.index(text) }
+
+    assert_not_includes positions, nil, "missing one of #{texts.inspect}"
+    assert_equal positions.sort, positions, "expected in this order: #{texts.inspect}"
+  end
 
   def assert_hidden_link(href, text:)
     assert_select "a[href=?][hidden], [hidden] a[href=?]", href, href, text: text

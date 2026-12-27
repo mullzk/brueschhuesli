@@ -25,6 +25,7 @@
 
 class Reservation < ApplicationRecord
   extend Forwardable
+  include ReservationOverview
 
   KURZAUFENTHALT = "Kurzaufenthalt"
   FERIENAUFENTHALT = "Ferienaufenthalt"

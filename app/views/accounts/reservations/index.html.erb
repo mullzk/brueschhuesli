@@ -1,0 +1,17 @@
+<h1>Meine Reservationen</h1>
+
+<% if @upcoming_reservations.empty? && @past_reservations.empty? %>
+  <p>Keine Reservationen.</p>
+<% end %>
+
+<% if @upcoming_reservations.any? %>
+  <h2>Laufend und kommend</h2>
+  <%= render "table", reservations: @upcoming_reservations %>
+<% end %>
+
+<% if @past_reservations.any? %>
+  <h2>Vergangen</h2>
+  <%= render "table", reservations: @past_reservations %>
+<% end %>
+
+<p><%= link_to "Zurück zu „Meine Daten“", account_path %></p>
