@@ -177,7 +177,137 @@ class LoginUserModelSpecTest < ActiveSupport::TestCase
     assert_equal %w[owner member external], roles_where(&:may_change_password?)
   end
 
+  test "a new user has no webauthn handle until a first passkey is registered" do
+    assert_nil create(:user).webauthn_id
+  end
+
+  test "many users without a passkey can coexist without a webauthn handle" do
+    create(:user)
+
+    assert_nothing_raised { create(:user) }
+  end
+
+  test "two users cannot share the same webauthn handle" do
+    create(:user, webauthn_id: "the same handle")
+
+    assert_raises(ActiveRecord::RecordNotUnique) do
+      create(:user, webauthn_id: "the same handle")
+    end
+  end
+
+  test "everyone except the house login may use passkeys" do
+    assert_equal %w[owner member external], roles_where(&:may_use_passkeys?)
+  end
+
+  test "a passkey needs an external id, a public key and a nickname" do
+    passkey = build(:passkey, external_id: nil, public_key: nil, nickname: "")
+
+    assert_not passkey.valid?
+    assert_equal %i[external_id nickname public_key], passkey.errors.attribute_names.sort
+  end
+
+  test "an external id is unique across all users" do
+    create(:passkey, external_id: "the same credential")
+    passkey = build(:passkey, external_id: "the same credential")
+
+    assert_not passkey.valid?
+    assert_includes passkey.errors.attribute_names, :external_id
+  end
+
+  test "an external id longer than 255 characters is rejected" do
+    assert_not build(:passkey, external_id: "a" * 256).valid?
+    assert_predicate build(:passkey, external_id: "a" * 255), :valid?
+  end
+
+  test "the house login cannot hold a passkey" do
+    passkey = build(:passkey, user: build(:user, role: "shared_account"))
+
+    assert_not passkey.valid?
+    assert_includes passkey.errors.attribute_names, :user
+  end
+
+  test "a new passkey starts with a sign count of zero and has never been used" do
+    passkey = create(:passkey)
+
+    assert_equal 0, passkey.sign_count
+    assert_nil passkey.last_used_at
+  end
+
+  test "the sign count holds the full unsigned 32-bit range" do
+    passkey = create(:passkey, sign_count: (2**32) - 1)
+
+    assert_equal (2**32) - 1, passkey.reload.sign_count
+  end
+
+  test "a user can hold several passkeys, even with the same nickname" do
+    user = create(:user)
+    create(:passkey, user: user, nickname: "iPhone")
+    create(:passkey, user: user, nickname: "iPhone")
+
+    assert_equal 2, user.passkeys.count
+  end
+
+  test "deleting a user deletes their passkeys" do
+    passkey = create(:passkey)
+
+    passkey.user.destroy!
+
+    assert_not Passkey.exists?(passkey.id)
+  end
+
+  test "the overview holds running and upcoming reservations and the past ones begun this year" do
+    user = create(:user)
+    [
+      [ "2025-06-01 10:00", "2025-06-03 10:00" ],
+      [ "2025-12-30 10:00", "2026-01-02 10:00" ],
+      [ "2026-01-05 10:00", "2026-01-06 10:00" ],
+      [ "2026-02-01 10:00", "2026-02-02 10:00" ],
+      [ "2026-03-01 10:00", "2026-03-02 10:00" ],
+      [ "2026-04-01 10:00", "2026-04-02 10:00" ],
+      [ "2026-05-01 10:00", "2026-05-02 10:00" ],
+      [ "2026-05-20 10:00", "2026-05-21 10:00" ],
+      [ "2026-06-14 10:00", "2026-06-16 10:00" ],
+      [ "2026-08-01 10:00", "2026-08-03 10:00" ],
+      [ "2027-03-01 10:00", "2027-03-02 10:00" ]
+    ].each { |start, finish| reserve(user, start, finish) }
+
+    travel_to at("2026-06-15 12:00") do
+      assert_equal %w[2026-01-05 2026-02-01 2026-03-01 2026-04-01 2026-05-01 2026-05-20 2026-06-14 2026-08-01 2027-03-01],
+                   overview_start_days(user)
+    end
+  end
+
+  test "the overview reaches back to the last five past reservations across the year boundary" do
+    user = create(:user)
+    %w[2025-07-01 2025-08-01 2025-09-01 2025-10-01 2025-11-01 2025-12-01 2026-01-10].each do |day|
+      reserve(user, "#{day} 10:00", "#{day} 18:00")
+    end
+
+    travel_to at("2026-02-10 12:00") do
+      assert_equal %w[2025-09-01 2025-10-01 2025-11-01 2025-12-01 2026-01-10], overview_start_days(user)
+    end
+  end
+
+  test "the overview holds only the user's own reservations" do
+    user = create(:user)
+    reserve(user, "2026-06-20 10:00", "2026-06-21 10:00")
+    reserve(create(:user), "2026-06-22 10:00", "2026-06-23 10:00")
+    reserve(create(:user), "2026-06-01 10:00", "2026-06-02 10:00")
+
+    travel_to at("2026-06-15 12:00") do
+      assert_equal %w[2026-06-20], overview_start_days(user)
+    end
+  end
+
   private
+
+  def reserve(user, start, finish)
+    create(:reservation, user: user, start: at(start), finish: at(finish))
+  end
+
+  def overview_start_days(user)
+    Reservation.overview_for(user).map { |reservation| reservation.start.to_date.iso8601 }.sort
+  end
 
   def roles_where(&)
     User.roles.keys.select { |role| build(:user, role: role).then(&) }

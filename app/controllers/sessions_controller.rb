@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class SessionsController < ApplicationController
+  include PasskeyNudging
+
   allow_unauthenticated_access only: %i[new create]
   rate_limit to: 10, within: 3.minutes, only: :create, name: "address",
              store: Rails.configuration.x.security_store, with: -> { reject_throttled_attempt }
@@ -33,6 +35,7 @@ class SessionsController < ApplicationController
   private
 
   def after_login_path(user, password)
+    return nudge_towards_passkey(user) if browser_supports_passkeys? && user.passkey_nudge_due?
     return root_path unless user.weak_password_notice_due?(password)
 
     user.record_weak_password_notice

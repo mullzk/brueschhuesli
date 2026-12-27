@@ -1,4 +1,10 @@
-/* Users module — the account list table and its row actions. */
+/* Users module — the account list table, its row actions and the own account. */
+
+.account-links {
+	list-style: none;
+	margin-top: 1.5rem;
+	padding: 0;
+}
 
 .user-table {
 	width: 100%;

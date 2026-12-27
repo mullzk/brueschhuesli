@@ -8,6 +8,7 @@
 #  email                  :string(255)
 #  has_to_change_password :boolean
 #  hashed_password        :string(255)
+#  last_passkey_nudge_at  :datetime
 #  last_weak_pw_notice_at :datetime
 #  name                   :string(255)
 #  password_digest        :string(255)
@@ -17,12 +18,14 @@
 #  created_at             :datetime         not null
 #  updated_at             :datetime         not null
 #  responsible_user_id    :bigint
+#  webauthn_id            :string(255)
 #
 # Indexes
 #
 #  index_users_on_email                (email) UNIQUE
 #  index_users_on_name                 (name) UNIQUE
 #  index_users_on_responsible_user_id  (responsible_user_id)
+#  index_users_on_webauthn_id          (webauthn_id) UNIQUE
 #
 # Foreign Keys
 #
@@ -42,11 +45,13 @@ class User < ApplicationRecord
   ASSIGNABLE_ROLE_LABELS = ROLE_LABELS.except("external").freeze
 
   WEAK_PASSWORD_NOTICE_INTERVAL = 1.year
+  PASSKEY_NUDGE_INTERVAL = 60.days
 
   enum :role, ROLE_LABELS.keys.index_with(&:itself), default: "member"
 
   has_many :reservations, dependent: :restrict_with_error
   has_many :sessions, dependent: :destroy
+  has_many :passkeys, dependent: :destroy
   has_many :dependents, class_name: "User", foreign_key: :responsible_user_id,
                         inverse_of: :responsible_user, dependent: :restrict_with_error
   belongs_to :responsible_user, class_name: "User", optional: true
@@ -59,6 +64,10 @@ class User < ApplicationRecord
   validates :name, uniqueness: true
   validates :email, uniqueness: true
   validates :name, :email, presence: true
+  # The database collation treats the Unicode variants as equal to a plain @,
+  # so such a name would still match another user's email at login.
+  validates :name, format: { without: /[@＠﹫]/, message: :contains_at_sign }
+  validates :email, format: { with: /\A.*@.*\z/, message: :lacks_at_sign }, allow_blank: true
   validates :password, confirmation: true, allow_blank: true
   validates :password, length: { minimum: 12 }, allow_blank: true
   validate :password_must_be_set
@@ -91,8 +100,22 @@ class User < ApplicationRecord
     owner? || member?
   end
 
+  def may_edit_own_account?
+    !shared_account?
+  end
+
   def may_change_password?
     !shared_account?
+  end
+
+  def may_use_passkeys?
+    !shared_account?
+  end
+
+  def ensure_webauthn_id
+    # Users with otherwise invalid legacy data must still be able to register.
+    update_columns(webauthn_id: WebAuthn.generate_user_id) if webauthn_id.blank? # rubocop:disable Rails/SkipsModelValidations
+    webauthn_id
   end
 
   def self.find_by_login(login)
@@ -135,6 +158,18 @@ class User < ApplicationRecord
 
   def record_weak_password_notice
     update_columns(last_weak_pw_notice_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
+  end
+
+  def passkey_nudge_allowed?
+    may_use_passkeys? && passkeys.none?
+  end
+
+  def passkey_nudge_due?
+    passkey_nudge_allowed? && (last_passkey_nudge_at.nil? || last_passkey_nudge_at < PASSKEY_NUDGE_INTERVAL.ago)
+  end
+
+  def record_passkey_nudge
+    update_columns(last_passkey_nudge_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
   end
 
   def self.legacy_hash(password, salt)

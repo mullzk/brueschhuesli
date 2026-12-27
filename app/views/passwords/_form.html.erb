@@ -1,18 +1,22 @@
 <%= form_with scope: :user, url: password_path, method: :patch do |form| %>
+<%= hidden_field_tag :passkeys_supported, nil, data: { controller: "passkey-support-field" } %>
 <table class="reservation-detail">
   <tr>
-    <td class="legend">Altes Passwort:</td>
+    <td class="legend"><%= label_tag :old_password, "Altes Passwort:" %></td>
     <td class="data"><%= password_field_tag :old_password, nil, autocomplete: "current-password" %></td>
   </tr>
   <tr>
-    <td class="legend">Neues Passwort:</td>
+    <td class="legend"><%= form.label :password, "Neues Passwort:" %></td>
     <td class="data"><%= form.password_field :password, size: 40, autocomplete: "new-password" %></td>
   </tr>
   <tr>
-    <td class="legend">Bestätigen:</td>
+    <td class="legend"><%= form.label :password_confirmation, "Bestätigen:" %></td>
     <td class="data"><%= form.password_field :password_confirmation, size: 40, autocomplete: "new-password" %></td>
   </tr>
   <tr><td></td><td class="data"><%= render "shared/passphrase_hint" %></td></tr>
 </table>
 <%= submit_tag "Speichern", class: "submit" %>
 <% end %>
+<p class="passkey-hint" hidden data-controller="passkey-support">
+  Noch einfacher und sicherer als ein Passwort ist ein Passkey: Anmelden per Fingerabdruck, Gesichtserkennung oder Geräte-Code. <%= link_to "Passkeys verwalten", passkeys_path %>
+</p>

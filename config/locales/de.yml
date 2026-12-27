@@ -17,11 +17,14 @@ de:
     messages:
       blank: muss ausgefüllt werden
       confirmation: stimmt nicht mit %{attribute} überein
+      contains_at_sign: darf kein @ enthalten
       inclusion: ist kein gültiger Wert
       invalid: ist nicht gültig
+      lacks_at_sign: muss ein @ enthalten
       present: muss leer sein
       required: muss ausgewählt werden
       taken: ist bereits vergeben
+      too_long: ist zu lang (mehr als %{count} Zeichen)
       too_short: ist zu kurz (weniger als %{count} Zeichen)
   activerecord:
     attributes:
@@ -33,6 +36,8 @@ de:
         password_confirmation: Passwort-Bestätigung
         responsible_user: Verantwortliche Person
         role: Rolle
+      passkey:
+        nickname: Name
       reservation:
         user: Wer
         start: Von

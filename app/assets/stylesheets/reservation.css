@@ -123,6 +123,24 @@ div.reservation div.actions {
 	padding-left: 4em;
 }
 
+.reservation-table {
+	width: 100%;
+	margin-bottom: 1.5rem;
+}
+
+.reservation-table th,
+.reservation-table td {
+	padding: 0.5rem 0.6rem;
+	border-bottom: 1px solid var(--line);
+	text-align: left;
+	vertical-align: top;
+}
+
+.reservation-table th {
+	color: var(--muted);
+	font-size: 0.86rem;
+}
+
 .reservationform label.legend {
 	font-weight: bold;
 }

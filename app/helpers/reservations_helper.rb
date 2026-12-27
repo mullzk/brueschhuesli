@@ -17,4 +17,11 @@ module ReservationsHelper
       "#{reservation.start.strftime('%-d.%-m. %H:%M')} – #{reservation.finish.strftime('%-d.%-m. %H:%M')}"
     end
   end
+
+  def reservation_type_label(reservation)
+    type = reservation.classified_type
+    private_stay = [ Reservation::KURZAUFENTHALT, Reservation::FERIENAUFENTHALT ].include?(type)
+
+    private_stay && reservation.is_exclusive? ? "#{type}, exklusiv" : type
+  end
 end

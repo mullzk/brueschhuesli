@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class PasswordsController < ApplicationController
+  include PasskeyNudging
+
   before_action :require_password_changer
 
   def edit
@@ -17,7 +19,7 @@ class PasswordsController < ApplicationController
     if @user.update(password_params)
       reset_other_sessions
       flash[:notice] = "Passwort geändert"
-      redirect_to root_path
+      redirect_to after_password_change_path(@user)
     else
       flash.now[:notice] = "Passwort konnte nicht geändert werden"
       render :edit, status: :unprocessable_content

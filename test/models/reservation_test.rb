@@ -411,6 +411,36 @@ class ReservationTest < ActiveSupport::TestCase
     assert_includes reversed, r
   end
 
+  test "a reservation is past from the moment it finishes" do
+    reservation = create(:reservation, user: @user, start: at("2026-06-14 10:00"), finish: at("2026-06-15 12:00"))
+
+    travel_to(at("2026-06-15 11:59")) do
+      assert_not reservation.past?
+      assert_equal [ reservation ], Reservation.running_or_upcoming.to_a
+      assert_empty Reservation.past
+    end
+
+    travel_to(at("2026-06-15 12:00")) do
+      assert_predicate reservation, :past?
+      assert_empty Reservation.running_or_upcoming
+      assert_equal [ reservation ], Reservation.past.to_a
+    end
+  end
+
+  test "overview_for lists a reservation running across new year" do
+    running = create(:reservation, user: @user, start: at("2025-12-30 10:00"), finish: at("2026-01-02 10:00"))
+
+    travel_to(at("2026-01-01 12:00")) do
+      assert_equal [ running ], Reservation.overview_for(@user).to_a
+    end
+  end
+
+  test "overview_for is empty for a user without reservations" do
+    create(:reservation, user: create(:user))
+
+    assert_empty Reservation.overview_for(@user)
+  end
+
   private
 
   def february_reservations

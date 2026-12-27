@@ -34,13 +34,17 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   # pile up across the whole suite and start rejecting logins.
   setup { Rails.configuration.x.security_store.clear }
 
+  # Headless Chrome on macOS keeps the window at least 500 pixels wide;
+  # emulating the viewport gives mobile tests the same width as on Linux.
   def resize_to(size)
     width, height = SCREEN_SIZES.fetch(size)
-    page.driver.browser.manage.window.resize_to(width, height)
+    page.driver.browser.execute_cdp("Emulation.setDeviceMetricsOverride",
+                                    width: width, height: height, deviceScaleFactor: 1, mobile: false)
   end
 
   def sign_in_as(name: "Resident", email: "resident@example.com", password: "secret-password")
-    user = User.create!(name: name, email: email, password: password)
+    # A recent passkey offer keeps it from interrupting the login every test goes through.
+    user = User.create!(name: name, email: email, password: password, last_passkey_nudge_at: Time.current)
     visit new_session_path
     fill_in "name", with: name
     fill_in "password", with: password

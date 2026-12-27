@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class PasswordResetsController < ApplicationController
+  include PasskeyNudging
+
   MINIMUM_DWELL = 2.seconds
 
   allow_unauthenticated_access
@@ -31,7 +33,7 @@ class PasswordResetsController < ApplicationController
       @user.sessions.destroy_all
       start_new_session_for(@user)
       flash[:notice] = "Passwort gesetzt."
-      redirect_to root_path
+      redirect_to after_password_change_path(@user)
     else
       render :edit, status: :unprocessable_content
     end
