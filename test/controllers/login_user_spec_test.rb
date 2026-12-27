@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "webauthn/fake_client"
 
 class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
   setup { stub_smtp_credentials }
@@ -1399,6 +1400,201 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
     assert_match "Keine Reservationen.", response.body
   end
 
+  test "the login name field offers passkeys to the autofill of the browser" do
+    get new_session_path
+
+    assert_select "input[name=name][autocomplete=?]", "username webauthn"
+  end
+
+  test "the passkey login button stays hidden until the browser proves support" do
+    get new_session_path
+
+    assert_select "button[hidden], [hidden] button", text: "Mit Passkey anmelden"
+  end
+
+  test "the passkey login options need no login and accept any passkey of this site with user verification" do
+    get new_passkey_session_path, as: :json
+
+    assert_response :success
+    options = response.parsed_body
+
+    assert_predicate options["challenge"], :present?
+    assert_equal "www.example.com", options["rpId"]
+    assert_equal "required", options["userVerification"]
+    assert_empty options.fetch("allowCredentials", [])
+  end
+
+  test "a passkey logs its user in and leads to the calendar" do
+    anna = create(:user, name: "Anna Muster")
+    device = new_device
+    save_passkey(device: device, user: anna)
+
+    log_in_with_passkey(assertion(device: device, user: anna))
+
+    assert_response :success
+    assert_equal({ "redirect" => root_path }, response.parsed_body)
+    assert_equal 1, anna.sessions.count
+
+    get root_path
+
+    assert_response :success
+  end
+
+  test "a passkey login records when the passkey was last used and its new signature counter" do
+    anna = create(:user, name: "Anna Muster")
+    device = new_device
+    passkey = save_passkey(device: device, user: anna)
+    counter_at_registration = passkey.sign_count
+
+    travel_to(at("2026-12-27 18:30")) { log_in_with_passkey(assertion(device: device, user: anna)) }
+
+    assert_equal at("2026-12-27 18:30"), passkey.reload.last_used_at
+    assert_operator passkey.sign_count, :>, counter_at_registration
+  end
+
+  test "a passkey answer logs in only once" do
+    anna = create(:user, name: "Anna Muster")
+    device = new_device
+    save_passkey(device: device, user: anna)
+    answer = assertion(device: device, user: anna)
+    log_in_with_passkey(answer)
+    delete session_path
+
+    log_in_with_passkey(answer)
+
+    assert_passkey_login_rejected
+  end
+
+  test "a passkey answering an outdated challenge is rejected" do
+    anna = create(:user, name: "Anna Muster")
+    device = new_device
+    save_passkey(device: device, user: anna)
+    outdated_challenge = request_login_challenge
+    request_login_challenge
+
+    log_in_with_passkey(assertion(device: device, user: anna, challenge: outdated_challenge))
+
+    assert_passkey_login_rejected
+  end
+
+  test "a passkey login without requested options is rejected" do
+    anna = create(:user, name: "Anna Muster")
+    device = new_device
+    save_passkey(device: device, user: anna)
+    answer = assertion(device: device, user: anna)
+    reset!
+
+    log_in_with_passkey(answer)
+
+    assert_passkey_login_rejected
+  end
+
+  test "a passkey answer without user verification is rejected" do
+    anna = create(:user, name: "Anna Muster")
+    device = new_device
+    save_passkey(device: device, user: anna)
+
+    log_in_with_passkey(assertion(device: device, user: anna, user_verified: false))
+
+    assert_passkey_login_rejected
+  end
+
+  test "a passkey answer collected on another site is rejected" do
+    anna = create(:user, name: "Anna Muster")
+    authenticator = WebAuthn::FakeAuthenticator.new
+    save_passkey(device: new_device(authenticator: authenticator), user: anna)
+    phishing_page = new_device(origin: "http://evil.example", authenticator: authenticator)
+
+    log_in_with_passkey(assertion(device: phishing_page, user: anna, rp_id: "www.example.com"))
+
+    assert_passkey_login_rejected
+  end
+
+  test "a passkey answer claiming the user handle of someone else is rejected" do
+    anna = create(:user, name: "Anna Muster")
+    bert = create(:user, name: "Bert Beispiel")
+    device = new_device
+    save_passkey(device: device, user: anna)
+    bert.ensure_webauthn_id
+
+    log_in_with_passkey(assertion(device: device, user: bert))
+
+    assert_passkey_login_rejected
+    assert_equal 0, bert.sessions.count
+  end
+
+  test "a passkey of a user who may no longer use passkeys is rejected" do
+    anna = create(:user, name: "Anna Muster")
+    device = new_device
+    save_passkey(device: device, user: anna)
+    anna.update!(role: :shared_account)
+
+    log_in_with_passkey(assertion(device: device, user: anna))
+
+    assert_passkey_login_rejected
+  end
+
+  test "a passkey removed from the account is answered with not found and a hint" do
+    anna = create(:user, name: "Anna Muster")
+    device = new_device
+    save_passkey(device: device, user: anna).destroy!
+
+    log_in_with_passkey(assertion(device: device, user: anna))
+
+    assert_response :not_found
+    assert_equal({ "error" => "Dieser Passkey ist nicht mehr gültig. Bitte mit Passwort anmelden." }, response.parsed_body)
+    assert_equal 0, Session.count
+  end
+
+  test "a passkey login request without a credential is a bad request" do
+    request_login_challenge
+
+    post passkey_session_path, params: {}, as: :json
+
+    assert_response :bad_request
+  end
+
+  test "failed passkey logins leave the password backoff alone" do
+    anna = create(:user, name: "Anna Muster")
+    device = new_device
+    save_passkey(device: device, user: anna)
+    freeze_time
+
+    log_in_with_passkey(assertion(device: device, user: anna, user_verified: false))
+    log_in("Anna Muster", "correct horse battery")
+
+    assert_redirected_to root_path
+  end
+
+  test "the eleventh passkey login from one address within three minutes is rejected" do
+    anna = create(:user, name: "Anna Muster")
+    device = new_device
+    save_passkey(device: device, user: anna)
+    10.times { log_in_with_passkey(assertion(device: device, user: anna)) }
+
+    log_in_with_passkey(assertion(device: device, user: anna))
+
+    assert_response :too_many_requests
+    assert_equal({ "error" => "Zu viele Anmeldeversuche. Bitte warte einen Moment und versuche es dann erneut." },
+                 response.parsed_body)
+  end
+
+  test "passkey logins and password logins count against separate address limits" do
+    anna = create(:user, name: "Anna Muster")
+    device = new_device
+    save_passkey(device: device, user: anna)
+    10.times { log_in("Anna Muster", "correct horse battery", ip: "10.0.0.1") }
+
+    log_in_with_passkey(assertion(device: device, user: anna), ip: "10.0.0.1")
+
+    assert_response :success
+
+    10.times { log_in_with_passkey(assertion(device: device, user: anna), ip: "10.0.0.2") }
+    log_in("Anna Muster", "correct horse battery", ip: "10.0.0.2")
+
+    assert_redirected_to root_path
+  end
+
   private
 
   def reserve(user, start, finish)
@@ -1414,6 +1610,38 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
 
   def assert_hidden_link(href, text:)
     assert_select "a[href=?][hidden], [hidden] a[href=?]", href, href, text: text
+  end
+
+  def new_device(origin: "http://www.example.com", authenticator: WebAuthn::FakeAuthenticator.new)
+    WebAuthn::FakeClient.new(origin, authenticator: authenticator, encoding: :base64url)
+  end
+
+  def save_passkey(device:, user:)
+    relying_party = WebAuthn::RelyingParty.new(id: "www.example.com", allowed_origins: [ "http://www.example.com" ])
+    challenge = relying_party.options_for_registration(user: { id: user.ensure_webauthn_id, name: user.name }).challenge
+    credential = relying_party.verify_registration(device.create(challenge: challenge, user_verified: true), challenge)
+    user.passkeys.create!(external_id: credential.id, public_key: credential.public_key,
+                          sign_count: credential.sign_count, nickname: "iPhone")
+  end
+
+  def request_login_challenge
+    get new_passkey_session_path, as: :json
+    response.parsed_body["challenge"]
+  end
+
+  def assertion(device:, user:, challenge: request_login_challenge, user_verified: true, **)
+    device.get(challenge: challenge, user_handle: Base64.urlsafe_decode64(user.webauthn_id),
+               user_verified: user_verified, **)
+  end
+
+  def log_in_with_passkey(assertion, ip: "127.0.0.1")
+    post passkey_session_path, params: { credential: assertion }, as: :json, env: { "REMOTE_ADDR" => ip }
+  end
+
+  def assert_passkey_login_rejected
+    assert_response :unprocessable_content
+    assert_equal({ "error" => "Die Anmeldung mit Passkey ist fehlgeschlagen." }, response.parsed_body)
+    assert_equal 0, Session.count
   end
 
   def request_registration_options

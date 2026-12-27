@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class PasskeyRegistrationsController < ApplicationController
+  include PasskeyRelyingParty
+
   DEVICE_NAMES_BY_USER_AGENT = {
     "iPhone" => "iPhone",
     "iPad" => "iPad",
@@ -30,10 +32,6 @@ class PasskeyRegistrationsController < ApplicationController
   end
 
   private
-
-  def relying_party
-    WebAuthn::RelyingParty.new(id: request.host, allowed_origins: [ request.base_url ], name: "Brüschhüsli")
-  end
 
   def registration_options
     relying_party.options_for_registration(

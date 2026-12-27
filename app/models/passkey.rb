@@ -31,6 +31,10 @@ class Passkey < ApplicationRecord
   validates :nickname, presence: true, length: { maximum: 255 }
   validate :user_must_be_allowed_to_use_passkeys
 
+  def record_use(sign_count:)
+    update!(sign_count: sign_count, last_used_at: Time.current)
+  end
+
   private
 
   def user_must_be_allowed_to_use_passkeys

@@ -78,7 +78,54 @@ class LoginUserSystemSpecTest < ApplicationSystemTestCase
     assert_equal 1, user.passkeys.count
   end
 
+  test "a passkey on the device logs in through the autofill" do
+    use_virtual_authenticator
+    user = sign_in_as
+    add_passkey
+
+    click_on "Abmelden"
+
+    assert_selector ".calendar"
+    assert_current_path root_path
+    assert_predicate user.passkeys.sole.last_used_at, :present?
+  end
+
+  test "the passkey button logs in where the browser offers no autofill" do
+    use_virtual_authenticator
+    pretend_browser_lacks "PublicKeyCredential.isConditionalMediationAvailable"
+    sign_in_as
+    add_passkey
+    click_on "Abmelden"
+
+    click_on "Mit Passkey anmelden"
+
+    assert_selector ".calendar"
+    assert_current_path root_path
+  end
+
+  test "a passkey removed on the server is withdrawn from the device" do
+    authenticator = use_virtual_authenticator
+    sign_in_as
+    add_passkey
+    accept_confirm { click_on "Entfernen" }
+
+    assert_text "Passkey entfernt."
+
+    click_on "Abmelden"
+
+    assert_text "Dieser Passkey ist nicht mehr gültig. Bitte mit Passwort anmelden."
+    page.document.synchronize do
+      raise Capybara::ExpectationNotMet, "the passkey is still on the device" if authenticator.credentials.any?
+    end
+
+    assert_no_selector ".calendar"
+  end
+
   test "a supporting browser reveals the passkey entry points" do
+    visit new_session_path
+
+    assert_button "Mit Passkey anmelden"
+
     sign_in_as
 
     visit account_path
@@ -96,6 +143,12 @@ class LoginUserSystemSpecTest < ApplicationSystemTestCase
 
   test "a browser without the JSON helpers shows nothing about passkeys" do
     pretend_browser_lacks "PublicKeyCredential.parseRequestOptionsFromJSON"
+    visit new_session_path
+
+    assert_field "password"
+    assert_no_button "Mit Passkey anmelden"
+    assert_no_text "Passkey"
+
     sign_in_as
 
     visit account_path
@@ -118,7 +171,9 @@ class LoginUserSystemSpecTest < ApplicationSystemTestCase
   private
 
   # WebAuthn refuses an IP address as relying party id, so the browser has to
-  # reach the test server as localhost instead of 127.0.0.1.
+  # reach the test server as localhost instead of 127.0.0.1. Removing the
+  # authenticator leaves Chrome's virtual environment on, which reports the
+  # autofill as unavailable to every later test until it is disabled.
   def use_virtual_authenticator
     Capybara.app_host = "http://localhost"
     Capybara.always_include_port = true
@@ -128,10 +183,18 @@ class LoginUserSystemSpecTest < ApplicationSystemTestCase
     authenticator = page.driver.browser.add_virtual_authenticator(options)
     teardown_steps << lambda do
       authenticator.remove!
+      page.driver.browser.execute_cdp("WebAuthn.disable")
       Capybara.app_host = nil
       Capybara.always_include_port = false
     end
     authenticator
+  end
+
+  def add_passkey
+    visit passkeys_path
+    click_on "Passkey hinzufügen"
+
+    assert_text "noch nie"
   end
 
   def pretend_browser_lacks(function)
