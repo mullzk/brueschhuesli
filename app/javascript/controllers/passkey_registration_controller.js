@@ -4,13 +4,13 @@ import { passkeysSupported } from "passkeys_supported"
 const GENERIC_FAILURE = "Der Passkey konnte nicht registriert werden."
 const FAILURES_BY_NAME = {
   NotAllowedError: "",
-  InvalidStateError: "Auf diesem Gerät ist bereits ein Passkey gespeichert."
+  InvalidStateError: "Auf diesem Gerät ist bereits ein Passkey gespeichert.",
 }
 
 class RegistrationRejected extends Error {}
 
 export default class extends Controller {
-  static targets = [ "button", "message" ]
+  static targets = ["button", "message"]
   static values = { optionsUrl: String, url: String, redirectUrl: String }
 
   connect() {
@@ -21,7 +21,9 @@ export default class extends Controller {
     this.messageTarget.textContent = ""
     this.buttonTarget.disabled = true
     try {
-      const credential = await navigator.credentials.create({ publicKey: await this.fetchOptions() })
+      const credential = await navigator.credentials.create({
+        publicKey: await this.fetchOptions(),
+      })
       await this.save(credential)
       this.leave()
     } catch (error) {
@@ -39,8 +41,12 @@ export default class extends Controller {
   }
 
   async fetchOptions() {
-    const response = await fetch(this.optionsUrlValue, { headers: { Accept: "application/json" } })
-    return PublicKeyCredential.parseCreationOptionsFromJSON(await response.json())
+    const response = await fetch(this.optionsUrlValue, {
+      headers: { Accept: "application/json" },
+    })
+    return PublicKeyCredential.parseCreationOptionsFromJSON(
+      await response.json(),
+    )
   }
 
   async save(credential) {
@@ -49,15 +55,18 @@ export default class extends Controller {
       headers: {
         Accept: "application/json",
         "Content-Type": "application/json",
-        "X-CSRF-Token": document.querySelector("meta[name=csrf-token]")?.content ?? ""
+        "X-CSRF-Token":
+          document.querySelector("meta[name=csrf-token]")?.content ?? "",
       },
-      body: JSON.stringify({ credential: credential.toJSON() })
+      body: JSON.stringify({ credential: credential.toJSON() }),
     })
-    if (!response.ok) throw new RegistrationRejected((await response.json()).error)
+    if (!response.ok)
+      throw new RegistrationRejected((await response.json()).error)
   }
 
   failureMessage(error) {
-    if (error instanceof RegistrationRejected) return error.message || GENERIC_FAILURE
+    if (error instanceof RegistrationRejected)
+      return error.message || GENERIC_FAILURE
     return FAILURES_BY_NAME[error.name] ?? GENERIC_FAILURE
   }
 }

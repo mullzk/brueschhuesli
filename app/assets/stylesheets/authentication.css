@@ -1,30 +1,30 @@
 /* authentication module - login, logout, password reset, and account creation */
 
 .form-aside {
-    position: absolute;
-    left: -10000px;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
 }
 
 .antibot-notice,
 .local-login-hint {
-    max-width: 60ch;
+  max-width: 60ch;
 }
 
 .password-advice-note {
-    color: var(--muted);
+  color: var(--muted);
 }
 
 .reservation-detail input {
-    box-sizing: border-box;
-    width: 100%;
-    max-width: 40ch;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 40ch;
 }
 
 .passphrase-hint {
-    max-width: 60ch;
-    font-size: smaller;
-    color: var(--muted);
+  max-width: 60ch;
+  font-size: smaller;
+  color: var(--muted);
 }

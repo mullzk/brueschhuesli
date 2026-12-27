@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 
 export default class extends Controller {
-  static targets = [ "stamp", "submit", "notice" ]
+  static targets = ["stamp", "submit", "notice"]
   static values = { stamp: String }
 
   connect() {
