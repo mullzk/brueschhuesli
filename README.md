@@ -54,8 +54,8 @@ Secrets live in `shared/config/env` on the server — never commit env values.
 ## DB sync
 
 ```bash
-bin/rails 'db:pull[integration]'   # pull remote DB into local
-bin/rails 'db:push[integration]'   # push local DB to remote (with prompt)
+STAGE=integration bin/rails db:pull   # replace local data with remote data
+STAGE=integration bin/rails db:push   # replace remote data with local data (prompts for production)
 ```
 
 ## Security & linting
