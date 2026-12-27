@@ -62,6 +62,10 @@ class User < ApplicationRecord
   validates :name, uniqueness: true
   validates :email, uniqueness: true
   validates :name, :email, presence: true
+  # The database collation treats the Unicode variants as equal to a plain @,
+  # so such a name would still match another user's email at login.
+  validates :name, format: { without: /[@＠﹫]/, message: :contains_at_sign }
+  validates :email, format: { with: /\A.*@.*\z/, message: :lacks_at_sign }, allow_blank: true
   validates :password, confirmation: true, allow_blank: true
   validates :password, length: { minimum: 12 }, allow_blank: true
   validate :password_must_be_set

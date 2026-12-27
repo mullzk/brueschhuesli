@@ -132,6 +132,37 @@ class UserTest < ActiveSupport::TestCase
     assert_predicate duplicate.errors[:email], :present?
   end
 
+  test "a name must not contain an @" do
+    [ "dora@example.com", "@dora", "dora@", "dora＠example.com", "dora﹫example.com" ].each do |name|
+      user = build(:user, name: name)
+
+      assert_not user.valid?, name
+      assert_equal [ "Name darf kein @ enthalten" ], user.errors.full_messages
+    end
+  end
+
+  test "an email must contain an @" do
+    user = build(:user, email: "dora.example.com")
+
+    assert_not user.valid?
+    assert_equal [ "eMail muss ein @ enthalten" ], user.errors.full_messages
+  end
+
+  test "a missing email is only reported as missing" do
+    user = build(:user, email: "")
+
+    assert_not user.valid?
+    assert_equal [ "eMail muss ausgefüllt werden" ], user.errors.full_messages
+  end
+
+  test "nobody can take over another user's email login by using it as a name" do
+    dora = create(:user, email: "dora@example.com")
+    other = create(:user)
+
+    assert_not other.update(name: "dora@example.com")
+    assert_equal dora, User.find_by_login("dora@example.com")
+  end
+
   test "name, email and password are required" do
     user = User.new
 
