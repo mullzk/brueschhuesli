@@ -1703,6 +1703,129 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the login form carries an empty passkey support field for the browser to fill" do
+    get new_session_path
+
+    fields = css_select("form[action='#{session_path}'] input[type=hidden][name=passkeys_supported]")
+
+    assert_equal 1, fields.size
+    assert_empty fields.first["value"].to_s
+  end
+
+  test "a password login in a browser with passkey support offers a passkey and records it" do
+    user = create(:user, name: "Anna Muster")
+
+    log_in("Anna Muster", "correct horse battery", passkeys_supported: "1")
+
+    assert_redirected_to passkey_nudge_path
+    assert_nil flash[:notice]
+    assert_in_delta Time.current, user.reload.last_passkey_nudge_at, 1.second
+  end
+
+  test "a password login without passkey support goes straight to the calendar" do
+    user = create(:user, name: "Anna Muster")
+
+    log_in("Anna Muster", "correct horse battery", passkeys_supported: "")
+
+    assert_redirected_to root_path
+    assert_nil user.reload.last_passkey_nudge_at
+  end
+
+  test "a password login of a user who already has a passkey goes straight to the calendar" do
+    user = create(:user, name: "Anna Muster")
+    create(:passkey, user: user)
+
+    log_in("Anna Muster", "correct horse battery", passkeys_supported: "1")
+
+    assert_redirected_to root_path
+    assert_nil user.reload.last_passkey_nudge_at
+  end
+
+  test "the house login is never offered a passkey" do
+    house = create(:user, name: "Haus", role: :shared_account)
+
+    log_in("Haus", "correct horse battery", passkeys_supported: "1")
+
+    assert_redirected_to root_path
+    assert_nil house.reload.last_passkey_nudge_at
+  end
+
+  test "the passkey offer after a password login is shown at most every 60 days" do
+    create(:user, name: "Anna Muster", last_passkey_nudge_at: 59.days.ago)
+
+    log_in("Anna Muster", "correct horse battery", passkeys_supported: "1")
+
+    assert_redirected_to root_path
+
+    travel 1.day + 1.minute
+    log_in("Anna Muster", "correct horse battery", passkeys_supported: "1")
+
+    assert_redirected_to passkey_nudge_path
+  end
+
+  test "a legacy login in a browser with passkey support offers a passkey" do
+    user = create(:user, name: "Legacy")
+    user.update_columns(password_digest: nil, salt: "s", hashed_password: User.legacy_hash("old", "s"))
+
+    log_in("Legacy", "old", passkeys_supported: "1")
+
+    assert_redirected_to passkey_nudge_path
+  end
+
+  test "a failed login does not record the passkey offer" do
+    user = create(:user, name: "Anna Muster")
+
+    log_in("Anna Muster", "a wrong passphrase", passkeys_supported: "1")
+
+    assert_response :unprocessable_content
+    assert_nil user.reload.last_passkey_nudge_at
+  end
+
+  test "a login due for both offers a passkey first and leaves the password advice for the next login" do
+    user = create(:user, name: "Anna Muster")
+    give_weak_password(user, "abcdefg1")
+
+    log_in("Anna Muster", "abcdefg1", passkeys_supported: "1")
+
+    assert_redirected_to passkey_nudge_path
+    assert_nil user.reload.last_weak_pw_notice_at
+
+    log_in("Anna Muster", "abcdefg1", passkeys_supported: "1")
+
+    assert_redirected_to password_advice_path
+    assert_predicate user.reload.last_weak_pw_notice_at, :present?
+  end
+
+  test "a password change offers a passkey even shortly after the last offer and records it again" do
+    user = login_as_user(password: "the old passphrase")
+    user.update_columns(last_passkey_nudge_at: 1.day.ago)
+
+    change_password(from: "the old passphrase", to: "a fresh long passphrase", passkeys_supported: "1")
+
+    assert_redirected_to passkey_nudge_path
+    assert_in_delta Time.current, user.reload.last_passkey_nudge_at, 1.second
+  end
+
+  test "after a reset has offered a passkey the next password login goes straight to the calendar" do
+    user = create(:user, name: "Anna Muster")
+    complete_reset(token: user.password_reset_token, password: "a fresh long passphrase", passkeys_supported: "1")
+
+    assert_redirected_to passkey_nudge_path
+
+    delete session_path
+    log_in("Anna Muster", "a fresh long passphrase", passkeys_supported: "1")
+
+    assert_redirected_to root_path
+  end
+
+  test "a password change without the passkey offer leaves its record alone" do
+    user = login_as_user(password: "the old passphrase")
+
+    change_password(from: "the old passphrase", to: "a fresh long passphrase", passkeys_supported: "")
+
+    assert_nil user.reload.last_passkey_nudge_at
+  end
+
   private
 
   def change_password(from:, to:, passkeys_supported:)
@@ -1811,8 +1934,9 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
     user.update_columns(password_digest: BCrypt::Password.create(password))
   end
 
-  def log_in(login, password, ip: "127.0.0.1")
-    post session_path, params: { name: login, password: password }, env: { "REMOTE_ADDR" => ip }
+  def log_in(login, password, ip: "127.0.0.1", passkeys_supported: "")
+    post session_path, params: { name: login, password: password, passkeys_supported: passkeys_supported },
+                       env: { "REMOTE_ADDR" => ip }
   end
 
   def fail_logins(user, count)

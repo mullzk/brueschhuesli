@@ -6,10 +6,17 @@ module PasskeyNudging
   private
 
   def after_password_change_path(user)
-    passkey_nudge_due?(user) ? passkey_nudge_path : root_path
+    return root_path unless browser_supports_passkeys? && user.passkey_nudge_allowed?
+
+    nudge_towards_passkey(user)
   end
 
-  def passkey_nudge_due?(user)
-    params[:passkeys_supported] == "1" && user.may_use_passkeys? && user.passkeys.none?
+  def nudge_towards_passkey(user)
+    user.record_passkey_nudge
+    passkey_nudge_path
+  end
+
+  def browser_supports_passkeys?
+    params[:passkeys_supported] == "1"
   end
 end

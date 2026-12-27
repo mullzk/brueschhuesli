@@ -3,6 +3,7 @@
   <fieldset>
     <legend>Bitte einloggen</legend>
     <%= form_with url: session_path do |form| %>
+      <%= hidden_field_tag :passkeys_supported, nil, data: { controller: "passkey-support-field" } %>
       <table class="reservation-detail">
         <tr>
           <td class="legend">Name:</td>

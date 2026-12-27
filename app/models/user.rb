@@ -8,6 +8,7 @@
 #  email                  :string(255)
 #  has_to_change_password :boolean
 #  hashed_password        :string(255)
+#  last_passkey_nudge_at  :datetime
 #  last_weak_pw_notice_at :datetime
 #  name                   :string(255)
 #  password_digest        :string(255)
@@ -44,6 +45,7 @@ class User < ApplicationRecord
   ASSIGNABLE_ROLE_LABELS = ROLE_LABELS.except("external").freeze
 
   WEAK_PASSWORD_NOTICE_INTERVAL = 1.year
+  PASSKEY_NUDGE_INTERVAL = 60.days
 
   enum :role, ROLE_LABELS.keys.index_with(&:itself), default: "member"
 
@@ -156,6 +158,18 @@ class User < ApplicationRecord
 
   def record_weak_password_notice
     update_columns(last_weak_pw_notice_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
+  end
+
+  def passkey_nudge_allowed?
+    may_use_passkeys? && passkeys.none?
+  end
+
+  def passkey_nudge_due?
+    passkey_nudge_allowed? && (last_passkey_nudge_at.nil? || last_passkey_nudge_at < PASSKEY_NUDGE_INTERVAL.ago)
+  end
+
+  def record_passkey_nudge
+    update_columns(last_passkey_nudge_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
   end
 
   def self.legacy_hash(password, salt)

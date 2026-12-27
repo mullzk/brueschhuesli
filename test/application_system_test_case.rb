@@ -40,7 +40,8 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   end
 
   def sign_in_as(name: "Resident", email: "resident@example.com", password: "secret-password")
-    user = User.create!(name: name, email: email, password: password)
+    # A recent passkey offer keeps it from interrupting the login every test goes through.
+    user = User.create!(name: name, email: email, password: password, last_passkey_nudge_at: Time.current)
     visit new_session_path
     fill_in "name", with: name
     fill_in "password", with: password

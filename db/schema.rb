@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_27_210000) do
   create_table "passkeys", charset: "utf8mb4", collation: "utf8mb4_uca1400_ai_ci", force: :cascade do |t|
     t.bigint "user_id", null: false
     t.string "external_id", null: false, collation: "utf8mb4_bin"
@@ -59,6 +59,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_100000) do
     t.bigint "responsible_user_id"
     t.datetime "last_weak_pw_notice_at"
     t.string "webauthn_id"
+    t.datetime "last_passkey_nudge_at"
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["name"], name: "index_users_on_name", unique: true
     t.index ["responsible_user_id"], name: "index_users_on_responsible_user_id"

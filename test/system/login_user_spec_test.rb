@@ -48,6 +48,29 @@ class LoginUserSystemSpecTest < ApplicationSystemTestCase
     assert_equal 1, user.passkeys.count
   end
 
+  test "a password login offers a passkey, skipped until the next offer is due" do
+    create(:user, name: "Anna Muster")
+    log_in_with_password("Anna Muster", "correct horse battery")
+
+    assert_text "Passkey einrichten?"
+
+    click_on "Überspringen, direkt zum Kalender"
+    click_on "Abmelden"
+    log_in_with_password("Anna Muster", "correct horse battery")
+
+    assert_selector ".calendar"
+    assert_current_path root_path
+  end
+
+  test "a browser without the JSON helpers logs in by password straight to the calendar" do
+    pretend_browser_lacks "PublicKeyCredential.parseCreationOptionsFromJSON"
+    create(:user, name: "Anna Muster")
+    log_in_with_password("Anna Muster", "correct horse battery")
+
+    assert_selector ".calendar"
+    assert_current_path root_path
+  end
+
   test "the house QR link logs in and lands on the calendar" do
     create(:user, name: "haus", role: :shared_account, password: "a-long-random-house-token")
 
@@ -221,6 +244,13 @@ class LoginUserSystemSpecTest < ApplicationSystemTestCase
     click_on "Passkey hinzufügen"
 
     assert_text "noch nie"
+  end
+
+  def log_in_with_password(name, password)
+    visit new_session_path
+    fill_in "name", with: name
+    fill_in "password", with: password
+    click_button "Login"
   end
 
   def change_password(from:, to:)
