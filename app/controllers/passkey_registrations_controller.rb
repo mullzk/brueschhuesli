@@ -31,10 +31,6 @@ class PasskeyRegistrationsController < ApplicationController
 
   private
 
-  def require_passkey_user
-    deny_access unless current_user.may_use_passkeys?
-  end
-
   def relying_party
     WebAuthn::RelyingParty.new(id: request.host, allowed_origins: [ request.base_url ], name: "Brüschhüsli")
   end

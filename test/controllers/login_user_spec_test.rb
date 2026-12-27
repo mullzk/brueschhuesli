@@ -799,7 +799,7 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
 
     get root_path
 
-    assert_equal [ "Reservationen", "Passwort ändern", "Abmelden" ], restricted_and_basic_nav_links
+    assert_equal [ "Reservationen", "Meine Daten", "Abmelden" ], restricted_and_basic_nav_links
   end
 
   test "the navigation offers members everything" do
@@ -807,7 +807,7 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
 
     get root_path
 
-    assert_equal [ "Reservationen", "Abrechnung", "Benutzer", "Passwort ändern", "Abmelden" ], restricted_and_basic_nav_links
+    assert_equal [ "Reservationen", "Abrechnung", "Benutzer", "Meine Daten", "Abmelden" ], restricted_and_basic_nav_links
   end
 
   test "the local login page offers a login form for a house account" do
@@ -1052,7 +1052,273 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "members see the user list without any actions" do
+    login_as_user
+    other = create(:user)
+
+    get users_path
+
+    assert_select "td", other.name
+    assert_select "th", text: "Aktionen", count: 0
+    assert_select "a[href=?]", edit_user_path(other), count: 0
+    assert_select "a[href=?]", user_path(other), count: 0
+    assert_select "a[href=?]", abrechnung_benutzer_path(id: other.id), count: 0
+    assert_select "a[href=?]", new_user_path, count: 0
+  end
+
+  test "owners see the actions on the user list" do
+    login_as_owner
+    other = create(:user)
+
+    get users_path
+
+    assert_select "a[href=?]", edit_user_path(other)
+    assert_select "a[href=?][data-turbo-method=delete]", user_path(other)
+    assert_select "a[href=?]", abrechnung_benutzer_path(id: other.id)
+    assert_select "a[href=?]", new_user_path, text: "Benutzer hinzufügen"
+  end
+
+  test "the user list no longer links to the password change" do
+    login_as_owner
+
+    get users_path
+
+    assert_select "a[href=?]", edit_password_path, count: 0
+  end
+
+  test "only owners edit user records, not even their own" do
+    member = login_as_user(password: "the member passphrase")
+
+    get edit_user_path(member)
+
+    assert_access_denied
+
+    patch user_path(member), params: { user: { telefon: "079", password: "a new passphrase", password_confirmation: "a new passphrase" } }
+
+    assert_access_denied
+    assert_nil member.reload.telefon
+    assert User.authenticate(member.name, "the member passphrase")
+  end
+
+  test "the account page requires a login" do
+    get account_path
+
+    assert_redirected_to new_session_path
+  end
+
+  test "the house login has no account page" do
+    house = login_as_user(role: :shared_account)
+
+    get account_path
+
+    assert_access_denied
+
+    patch account_path, params: { user: { telefon: "079" } }
+
+    assert_access_denied
+    assert_nil house.reload.telefon
+  end
+
+  test "the account page shows the own data without password or role" do
+    user = login_as_user(name: "Anna", email: "anna@example.com")
+    user.update!(telefon: "079 123 45 67")
+
+    get account_path
+
+    assert_response :success
+    assert_select "h1", "Meine Daten"
+    assert_select "form[action=?]", account_path do
+      assert_select "input[name=?][value=?]", "user[name]", "Anna"
+      assert_select "input[name=?][value=?]", "user[email]", "anna@example.com"
+      assert_select "input[name=?][value=?]", "user[telefon]", "079 123 45 67"
+      assert_select "input[type=password]", count: 0
+      assert_select "[name=?]", "user[role]", count: 0
+    end
+  end
+
+  test "the account page links to the password change and, hidden, to the passkeys" do
+    login_as_user
+
+    get account_path
+
+    assert_select "a[href=?]", edit_password_path, text: "Passwort ändern"
+    assert_hidden_link passkeys_path, text: "Passkeys verwalten"
+  end
+
+  test "a user updates their own data, the name included" do
+    user = login_as_user(name: "Anna", password: "the anna passphrase")
+
+    patch account_path, params: { user: { name: "Anna Muster", email: "anna.muster@example.com", telefon: "079" } }
+
+    assert_redirected_to account_path
+    assert_equal "Angaben gespeichert.", flash[:notice]
+    assert_equal [ "Anna Muster", "anna.muster@example.com", "079" ], user.reload.values_at(:name, :email, :telefon)
+    assert User.authenticate("Anna Muster", "the anna passphrase")
+  end
+
+  test "the account page ignores a submitted role or password" do
+    user = login_as_user(password: "the member passphrase")
+
+    patch account_path, params: { user: { telefon: "079", role: "owner", password: "a new passphrase", password_confirmation: "a new passphrase" } }
+
+    assert_equal "079", user.reload.telefon
+    assert_predicate user, :member?
+    assert User.authenticate(user.name, "the member passphrase")
+  end
+
+  test "invalid data on the account page is rejected" do
+    user = login_as_user(email: "anna@example.com")
+    create(:user, name: "Taken")
+
+    patch account_path, params: { user: { name: "Taken", email: "" } }
+
+    assert_response :unprocessable_content
+    assert_select "#error_explanation"
+    assert_equal "anna@example.com", user.reload.email
+  end
+
+  test "the passkey list requires a login" do
+    get passkeys_path
+
+    assert_redirected_to new_session_path
+  end
+
+  test "the house login has no passkey list and cannot touch passkeys" do
+    login_as_user(role: :shared_account)
+    passkey = create(:passkey, nickname: "Annas iPhone")
+
+    get passkeys_path
+
+    assert_access_denied
+
+    patch passkey_path(passkey), params: { passkey: { nickname: "Haus" } }
+
+    assert_access_denied
+
+    delete passkey_path(passkey)
+
+    assert_access_denied
+    assert_equal "Annas iPhone", passkey.reload.nickname
+  end
+
+  test "the passkey list shows the own passkeys with their dates" do
+    user = login_as_user
+    travel_to Time.zone.local(2026, 12, 1, 10) do
+      create(:passkey, user: user, nickname: "Annas iPhone")
+      create(:passkey, user: user, nickname: "Laptop", last_used_at: Time.zone.local(2026, 12, 20, 18))
+    end
+    create(:passkey, nickname: "Fremdes Handy")
+
+    get passkeys_path
+
+    assert_response :success
+    assert_select "input[name=?][value=?]", "passkey[nickname]", "Annas iPhone"
+    assert_select "input[name=?][value=?]", "passkey[nickname]", "Laptop"
+    assert_select "input[value=?]", "Fremdes Handy", count: 0
+    assert_match "01.12.2026", response.body
+    assert_match "20.12.2026", response.body
+    assert_match "noch nie", response.body
+  end
+
+  test "the add button is rendered hidden until the browser proves passkey support" do
+    login_as_user
+
+    get passkeys_path
+
+    assert_select "button[hidden], [hidden] button", text: "Passkey hinzufügen"
+  end
+
+  test "renaming a passkey" do
+    user = login_as_user
+    passkey = create(:passkey, user: user, nickname: "Mac")
+
+    patch passkey_path(passkey), params: { passkey: { nickname: "Büro-Laptop" } }
+
+    assert_redirected_to passkeys_path
+    assert_equal "Passkey umbenannt.", flash[:notice]
+    assert_equal "Büro-Laptop", passkey.reload.nickname
+  end
+
+  test "a blank or overlong nickname is rejected" do
+    user = login_as_user
+    passkey = create(:passkey, user: user, nickname: "Mac")
+
+    [ "", "x" * 256 ].each do |nickname|
+      patch passkey_path(passkey), params: { passkey: { nickname: nickname } }
+
+      assert_response :unprocessable_content
+      assert_equal "Mac", passkey.reload.nickname
+    end
+  end
+
+  test "renaming changes nothing but the nickname" do
+    user = login_as_user
+    passkey = create(:passkey, user: user, external_id: "the-credential", sign_count: 3)
+
+    patch passkey_path(passkey), params: { passkey: { nickname: "Laptop", external_id: "forged", sign_count: 0, user_id: create(:user).id } }
+
+    passkey.reload
+
+    assert_equal [ "the-credential", 3, user ], [ passkey.external_id, passkey.sign_count, passkey.user ]
+  end
+
+  test "removing a passkey" do
+    user = login_as_user
+    passkey = create(:passkey, user: user)
+
+    delete passkey_path(passkey)
+
+    assert_redirected_to passkeys_path
+    assert_equal "Passkey entfernt.", flash[:notice]
+    assert_not Passkey.exists?(passkey.id)
+  end
+
+  test "removing asks first and says the passkey stays on the device" do
+    user = login_as_user
+    create(:passkey, user: user, nickname: "Annas iPhone")
+
+    get passkeys_path
+
+    assert_select "[data-turbo-confirm*=?][data-turbo-confirm*=?]", "Annas iPhone", "Schlüsselbund"
+  end
+
+  test "another user's passkey can neither be renamed nor removed" do
+    login_as_user
+    passkey = create(:passkey, nickname: "Fremdes Handy")
+
+    patch passkey_path(passkey), params: { passkey: { nickname: "Meins" } }
+
+    assert_response :not_found
+
+    delete passkey_path(passkey)
+
+    assert_response :not_found
+    assert_equal "Fremdes Handy", passkey.reload.nickname
+  end
+
+  test "the own password form points to passkeys, hidden until the browser supports them" do
+    login_as_user
+
+    get edit_password_path
+
+    assert_hidden_link passkeys_path, text: /Passkey/
+  end
+
+  test "only the own password form mentions passkeys" do
+    owner = login_as_owner
+
+    [ new_user_path, edit_user_path(owner), edit_password_reset_path(token: owner.password_reset_token) ].each do |path|
+      get path
+
+      assert_select "a[href=?]", passkeys_path, { count: 0 }, path
+    end
+  end
+
   private
+
+  def assert_hidden_link(href, text:)
+    assert_select "a[href=?][hidden], [hidden] a[href=?]", href, href, text: text
+  end
 
   def request_registration_options
     get new_passkey_registration_path, as: :json
@@ -1094,7 +1360,7 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
 
   def restricted_and_basic_nav_links
     shown = css_select(".site-nav__menu a").map { |link| link.text.strip }
-    shown & [ "Reservationen", "Abrechnung", "Benutzer", "Passwort ändern", "Abmelden" ]
+    shown & [ "Reservationen", "Abrechnung", "Benutzer", "Passwort ändern", "Meine Daten", "Abmelden" ]
   end
 
   def assert_access_denied

@@ -98,6 +98,10 @@ class User < ApplicationRecord
     owner? || member?
   end
 
+  def may_edit_own_account?
+    !shared_account?
+  end
+
   def may_change_password?
     !shared_account?
   end

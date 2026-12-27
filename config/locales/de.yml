@@ -36,6 +36,8 @@ de:
         password_confirmation: Passwort-Bestätigung
         responsible_user: Verantwortliche Person
         role: Rolle
+      passkey:
+        nickname: Name
       reservation:
         user: Wer
         start: Von

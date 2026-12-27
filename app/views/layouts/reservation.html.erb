@@ -7,7 +7,7 @@
 
   <link rel="shortcut icon" type="image/x-icon" href="/favicon.ico">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-    <%= stylesheet_link_tag "base", "layout", "calendar", "reservation", "overlay", "users", "authentication", "state", media: "all" %>
+    <%= stylesheet_link_tag "base", "layout", "calendar", "reservation", "overlay", "users", "authentication", "passkeys", "state", media: "all" %>
     <%= javascript_importmap_tags %>
 
 </head>
@@ -31,8 +31,8 @@
         <% if current_user.may_see_user_list? %>
         <li><%= link_to "Benutzer", users_path, class: "site-nav__link" %></li>
         <% end %>
-        <% if current_user.may_change_password? %>
-        <li><%= link_to "Passwort ändern", edit_password_path, class: "site-nav__link" %></li>
+        <% if current_user.may_edit_own_account? %>
+        <li><%= link_to "Meine Daten", account_path, class: "site-nav__link" %></li>
         <% end %>
         <li><%= link_to "Abmelden", session_path, data: { turbo_method: :delete }, class: "site-nav__link" %></li>
       </ul>

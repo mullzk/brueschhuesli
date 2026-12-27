@@ -1,0 +1,35 @@
+<h1>Meine Daten</h1>
+
+<% if @user.errors.any? %>
+  <div id="error_explanation">
+    <h2>Die Angaben konnten nicht gespeichert werden:</h2>
+    <ul>
+      <% @user.errors.full_messages.each do |message| %>
+        <li><%= message %></li>
+      <% end %>
+    </ul>
+  </div>
+<% end %>
+
+<%= form_with model: @user, url: account_path do |form| %>
+  <table class="reservation-detail">
+    <tr>
+      <td class="legend"><%= form.label :name, "Name:" %></td>
+      <td class="data"><%= form.text_field :name, size: 40, autocomplete: "username" %></td>
+    </tr>
+    <tr>
+      <td class="legend"><%= form.label :email, "eMail:" %></td>
+      <td class="data"><%= form.email_field :email, size: 40, autocomplete: "email" %></td>
+    </tr>
+    <tr>
+      <td class="legend"><%= form.label :telefon, "Natel:" %></td>
+      <td class="data"><%= form.telephone_field :telefon, size: 40, autocomplete: "tel" %></td>
+    </tr>
+  </table>
+  <%= form.submit "Speichern", class: "submit" %>
+<% end %>
+
+<ul class="account-links">
+  <li><%= link_to "Passwort ändern", edit_password_path %></li>
+  <li hidden data-controller="passkey-support"><%= link_to "Passkeys verwalten", passkeys_path %></li>
+</ul>

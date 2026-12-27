@@ -13,4 +13,8 @@ module Authorization
   def require_owner
     deny_access unless current_user.owner?
   end
+
+  def require_passkey_user
+    deny_access unless current_user.may_use_passkeys?
+  end
 end
