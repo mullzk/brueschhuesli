@@ -62,15 +62,18 @@ STAGE=integration bin/rails db:push   # replace remote data with local data (pro
 
 ```bash
 bin/rubocop                   # Ruby style (Omakase)
+bin/erb_lint --lint-all       # ERB templates
+biome ci                      # JS/CSS format + lint (biome check --write to fix)
 bin/brakeman -q -w2           # static security scan
 bin/bundler-audit --update    # CVE check
 ```
 
-All three are CI gates on pull requests. Run everything CI does (lint +
-tests) in one go with `bin/ci`.
+All of these are CI gates on pull requests. Biome is pinned in
+`.tool-versions` and installed with `mise install`. Run everything CI does
+(lint + tests) in one go with `bin/ci`.
 
 Git hooks (enabled automatically by `bin/setup`, or manually with
 `git config core.hooksPath .githooks`):
 
-- **pre-commit** — RuboCop on staged Ruby files only (sub-second).
+- **pre-commit** — RuboCop, ERB-Lint and Biome on staged files only.
 - **pre-push** — Brakeman + bundler-audit.

@@ -89,6 +89,15 @@ jobs:
         run: bin/rubocop -f github
       - name: Lint ERB templates
         run: bin/erb_lint --lint-all
+      - name: Read Biome version
+        id: biome
+        run: echo "version=$(awk '$1 == "biome" {print $2}' .tool-versions)" >> "$GITHUB_OUTPUT"
+      - name: Set up Biome
+        uses: biomejs/setup-biome@77af1e9ce0cc32955e83b0c3e30c28ae3b81cab7 # v2.8.0
+        with:
+          version: ${{ steps.biome.outputs.version }}
+      - name: Lint JS/CSS with Biome
+        run: biome ci
 
   deploy_integration:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

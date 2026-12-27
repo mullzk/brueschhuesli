@@ -9,4 +9,8 @@ ruby_files=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.(rb|ra
 erb_files=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.erb$')
 [ -n "$erb_files" ] && { bin/erb_lint $erb_files || status=1; }
 
+# Files outside biome.json's includes would otherwise fail the check.
+asset_files=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.(js|css)$')
+[ -n "$asset_files" ] && { mise exec -- biome check --no-errors-on-unmatched $asset_files || status=1; }
+
 exit $status
