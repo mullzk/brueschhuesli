@@ -23,12 +23,13 @@ class PasskeyRegistrationsController < ApplicationController
     challenge = session.delete(:passkey_registration_challenge)
     return reject_registration if challenge.blank?
 
-    passkey = build_passkey(verify_credential(challenge))
+    credential = verify_credential(credential_params.to_h, challenge)
+    return reject_registration if credential.nil?
+
+    passkey = build_passkey(credential)
     return reject_registration unless passkey.save
 
     render json: { id: passkey.id, nickname: passkey.nickname }, status: :created
-  rescue WebAuthn::Error
-    reject_registration
   end
 
   private
@@ -42,8 +43,11 @@ class PasskeyRegistrationsController < ApplicationController
     )
   end
 
-  def verify_credential(challenge)
-    relying_party.verify_registration(credential_params.to_h, challenge, user_verification: true)
+  # The gem raises plain Ruby errors, not only WebAuthn::Error, on malformed input.
+  def verify_credential(raw_credential, challenge)
+    relying_party.verify_registration(raw_credential, challenge, user_verification: true)
+  rescue StandardError
+    nil
   end
 
   def build_passkey(credential)

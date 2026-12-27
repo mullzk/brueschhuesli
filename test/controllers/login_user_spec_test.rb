@@ -1038,6 +1038,26 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
     assert_empty user.passkeys
   end
 
+  test "a registration whose raw id contradicts its id is rejected" do
+    user = login_as_user
+    credential = device_credential.merge("rawId" => Base64.urlsafe_encode64("another credential", padding: false))
+
+    post passkey_registration_path, params: { credential: credential, nickname: "iPhone" }, as: :json
+
+    assert_registration_rejected
+    assert_empty user.passkeys
+  end
+
+  test "a registration with an unreadable attestation is rejected" do
+    user = login_as_user
+    credential = device_credential.deep_merge("response" => { "attestationObject" => Base64.urlsafe_encode64("not cbor") })
+
+    post passkey_registration_path, params: { credential: credential, nickname: "iPhone" }, as: :json
+
+    assert_registration_rejected
+    assert_empty user.passkeys
+  end
+
   test "without a nickname the passkey is named after the device" do
     login_as_user
 
@@ -1554,6 +1574,39 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
     assert_response :bad_request
   end
 
+  test "a passkey answer whose raw id contradicts its id is rejected" do
+    anna = create(:user, name: "Anna Muster")
+    device = new_device
+    save_passkey(device: device, user: anna)
+    answer = assertion(device: device, user: anna)
+
+    log_in_with_passkey(answer.merge("rawId" => Base64.urlsafe_encode64("another credential", padding: false)))
+
+    assert_passkey_login_rejected
+  end
+
+  test "a passkey answer whose raw id is not base64 is rejected" do
+    anna = create(:user, name: "Anna Muster")
+    device = new_device
+    save_passkey(device: device, user: anna)
+    answer = assertion(device: device, user: anna)
+
+    log_in_with_passkey(answer.merge("rawId" => "not base64!"))
+
+    assert_passkey_login_rejected
+  end
+
+  test "a passkey answer with unreadable client data is rejected" do
+    anna = create(:user, name: "Anna Muster")
+    device = new_device
+    save_passkey(device: device, user: anna)
+    answer = assertion(device: device, user: anna)
+
+    log_in_with_passkey(answer.deep_merge("response" => { "clientDataJSON" => Base64.urlsafe_encode64("not json") }))
+
+    assert_passkey_login_rejected
+  end
+
   test "failed passkey logins leave the password backoff alone" do
     anna = create(:user, name: "Anna Muster")
     device = new_device
@@ -1891,6 +1944,10 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
 
   def browser_credential
     { "id" => "from-the-browser", "type" => "public-key", "response" => {} }
+  end
+
+  def device_credential
+    new_device.create(challenge: request_registration_options["challenge"], user_verified: true)
   end
 
   def verified_credential(id: "new-credential", public_key: "raw cose key".b, sign_count: 0)

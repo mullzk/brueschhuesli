@@ -20,22 +20,23 @@ class PasskeySessionsController < ApplicationController
     passkey = Passkey.find_by(external_id: credential_params[:id])
     return reject_unknown_passkey if passkey.nil?
 
-    credential = verify_credential(challenge, passkey)
-    return reject_login unless may_log_in?(passkey.user, credential)
+    credential = verify_credential(credential_params.to_h, challenge, passkey)
+    return reject_login unless credential && may_log_in?(passkey.user, credential)
 
     passkey.record_use(sign_count: credential.sign_count)
     start_new_session_for(passkey.user)
     render json: { redirect: root_path }
-  rescue WebAuthn::Error
-    reject_login
   end
 
   private
 
-  def verify_credential(challenge, passkey)
-    relying_party.verify_authentication(credential_params.to_h, challenge, public_key: passkey.public_key,
-                                                                           sign_count: passkey.sign_count,
-                                                                           user_verification: true)
+  # The gem raises plain Ruby errors, not only WebAuthn::Error, on malformed input.
+  def verify_credential(raw_credential, challenge, passkey)
+    relying_party.verify_authentication(raw_credential, challenge, public_key: passkey.public_key,
+                                                                   sign_count: passkey.sign_count,
+                                                                   user_verification: true)
+  rescue StandardError
+    nil
   end
 
   def may_log_in?(user, credential)
