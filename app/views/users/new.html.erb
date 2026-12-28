@@ -13,31 +13,21 @@
 
   <fieldset>
     <legend>Benutzer Details:</legend>
-    <%= form_with model: @user do |form| %>
-    <table class="reservation-detail">
-      <tr>
-        <td class="legend">Name:</td>
-        <td class="data"><%= form.text_field :name, size: 40 %></td>
-      </tr>
-      <tr>
-        <td class="legend">Rolle:</td>
-        <td class="data"><%= form.select(:role, User::ASSIGNABLE_ROLE_LABELS.map { |key, label| [ label, key ] }) %></td>
-      </tr>
-      <tr>
-        <td class="legend">eMail:</td>
-        <td class="data"><%= form.text_field :email, size: 40 %></td>
-      </tr>
-      <tr>
-        <td class="legend">Natel:</td>
-        <td class="data"><%= form.text_field :telefon, size: 40 %></td>
-      </tr>
-      <tr>
-        <td class="legend">Initial-Passwort:</td>
-        <td class="data"><%= form.text_field :password, size: 40 %></td>
-      </tr>
-      <tr><td></td><td class="data"><%= render "shared/passphrase_hint" %></td></tr>
-    </table>
-    <%= submit_tag "Benutzer hinzufügen", class: "submit" %>
+    <%= form_with model: @user, class: "form-grid" do |form| %>
+      <%= form.label :name, "Name" %>
+      <%= form.text_field :name %>
+      <%= form.label :role, "Rolle" %>
+      <%= form.select(:role, User::ASSIGNABLE_ROLE_LABELS.map { |key, label| [ label, key ] }) %>
+      <%= form.label :email, "eMail" %>
+      <%= form.text_field :email %>
+      <%= form.label :telefon, "Natel" %>
+      <%= form.text_field :telefon %>
+      <%= form.label :password, "Initial-Passwort" %>
+      <%= form.text_field :password %>
+      <div class="form-grid__hint"><%= render "shared/passphrase_hint" %></div>
+      <div class="form-grid__actions">
+        <%= submit_tag "Benutzer hinzufügen", class: "submit" %>
+      </div>
     <% end %>
   </fieldset>
 </div>

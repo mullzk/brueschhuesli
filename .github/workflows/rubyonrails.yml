@@ -25,7 +25,7 @@ jobs:
         options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=10s --health-timeout=5s --health-retries=3
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           bundler-cache: true
       - name: Set up database schema
@@ -57,7 +57,7 @@ jobs:
         options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=10s --health-timeout=5s --health-retries=3
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           bundler-cache: true
       # ubuntu-24.04 ships Google Chrome; Selenium Manager fetches the driver.
@@ -78,7 +78,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           bundler-cache: true
       - name: Security audit dependencies
@@ -89,6 +89,15 @@ jobs:
         run: bin/rubocop -f github
       - name: Lint ERB templates
         run: bin/erb_lint --lint-all
+      - name: Read Biome version
+        id: biome
+        run: echo "version=$(awk '$1 == "biome" {print $2}' .tool-versions)" >> "$GITHUB_OUTPUT"
+      - name: Set up Biome
+        uses: biomejs/setup-biome@77af1e9ce0cc32955e83b0c3e30c28ae3b81cab7 # v2.8.0
+        with:
+          version: ${{ steps.biome.outputs.version }}
+      - name: Lint JS/CSS with Biome
+        run: biome ci
 
   deploy_integration:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

@@ -11,22 +11,16 @@
   </div>
 <% end %>
 
-<%= form_with model: @user, url: account_path do |form| %>
-  <table class="reservation-detail">
-    <tr>
-      <td class="legend"><%= form.label :name, "Name:" %></td>
-      <td class="data"><%= form.text_field :name, size: 40, autocomplete: "username" %></td>
-    </tr>
-    <tr>
-      <td class="legend"><%= form.label :email, "eMail:" %></td>
-      <td class="data"><%= form.email_field :email, size: 40, autocomplete: "email" %></td>
-    </tr>
-    <tr>
-      <td class="legend"><%= form.label :telefon, "Natel:" %></td>
-      <td class="data"><%= form.telephone_field :telefon, size: 40, autocomplete: "tel" %></td>
-    </tr>
-  </table>
-  <%= form.submit "Speichern", class: "submit" %>
+<%= form_with model: @user, url: account_path, class: "form-grid" do |form| %>
+  <%= form.label :name, "Name" %>
+  <%= form.text_field :name, autocomplete: "username" %>
+  <%= form.label :email, "eMail" %>
+  <%= form.email_field :email, autocomplete: "email" %>
+  <%= form.label :telefon, "Natel" %>
+  <%= form.telephone_field :telefon, autocomplete: "tel" %>
+  <div class="form-grid__actions">
+    <%= form.submit "Speichern", class: "submit" %>
+  </div>
 <% end %>
 
 <ul class="account-links">

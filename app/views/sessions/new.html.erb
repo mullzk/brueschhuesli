@@ -1,27 +1,21 @@
 <div id="loginpage">
   <%= image_tag "/images/brueschhuesli.png", title: "brueschhuesli", class: "welcomepicture" %>
-  <fieldset>
+  <fieldset data-controller="passkey-login"
+            data-passkey-login-options-url-value="<%= new_passkey_session_path %>"
+            data-passkey-login-url-value="<%= passkey_session_path %>">
     <legend>Bitte einloggen</legend>
-    <%= form_with url: session_path do |form| %>
+    <%= form_with url: session_path, class: "form-grid" do |form| %>
       <%= hidden_field_tag :passkeys_supported, nil, data: { controller: "passkey-support-field" } %>
-      <table class="reservation-detail">
-        <tr>
-          <td class="legend">Name:</td>
-          <td class="data"><%= text_field_tag :name, params[:name], autocomplete: "username webauthn" %></td>
-        </tr>
-        <tr>
-          <td class="legend">Passwort:</td>
-          <td class="data"><%= password_field_tag :password, params[:password], autocomplete: "current-password" %></td>
-        </tr>
-      </table>
-      <%= submit_tag "Login" %>
+      <%= label_tag :name, "Name" %>
+      <%= text_field_tag :name, params[:name], autocomplete: "username webauthn" %>
+      <%= label_tag :password, "Passwort" %>
+      <%= password_field_tag :password, params[:password], autocomplete: "current-password" %>
+      <div class="form-grid__actions">
+        <%= submit_tag "Login", class: "submit" %>
+        <button type="button" class="button-secondary" hidden data-passkey-login-target="button" data-action="passkey-login#logInWithButton">Mit Passkey anmelden</button>
+      </div>
     <% end %>
-    <div hidden data-controller="passkey-login"
-         data-passkey-login-options-url-value="<%= new_passkey_session_path %>"
-         data-passkey-login-url-value="<%= passkey_session_path %>">
-      <button type="button" data-passkey-login-target="button" data-action="passkey-login#logInWithButton">Mit Passkey anmelden</button>
-      <p class="passkey-message" role="status" data-passkey-login-target="message"></p>
-    </div>
+    <p class="passkey-message" role="status" data-passkey-login-target="message"></p>
     <p><%= link_to "Passwort vergessen?", new_password_reset_path %></p>
   </fieldset>
 </div>

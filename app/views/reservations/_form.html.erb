@@ -1,7 +1,7 @@
 <div class="reservationform">
-  <%= form_with(model: reservation, data: { turbo_frame: "_top" }) do |form| %>
+  <%= form_with(model: reservation, class: "form-grid", data: { turbo_frame: "_top" }) do |form| %>
     <% if reservation.errors.any? %>
-      <div class="page-row" id="error_explanation">
+      <div class="form-grid__wide" id="error_explanation">
         <h2><%= pluralize(reservation.errors.count, "error") %> verhinderte, dass die Reservation gesichert werden konnte:</h2>
         <ul>
           <% reservation.errors.full_messages.each do |message| %>
@@ -11,38 +11,27 @@
       </div>
     <% end %>
 
-    <div class="page-row field">
-      <label class="legend" for="reservation_user_id">Wer:</label>
-      <%= form.select :user_id, @users %>
+    <%= form.label :user_id, "Wer" %>
+    <%= form.select :user_id, @users %>
+
+    <%= form.label :start, "Von" %>
+    <%= form.datetime_local_field :start %>
+
+    <%= form.label :finish, "Bis" %>
+    <%= form.datetime_local_field :finish %>
+
+    <%= form.label :type_of_reservation, "Reservations-Typ", class: "form-grid__wide" %>
+    <div class="form-grid__wide type-row">
+      <%= form.select :type_of_reservation, Reservation.reservation_types, prompt: "Type", selected: form.object.classified_type %>
+      <%= form.select :is_exclusive, [ [ "Exklusiv", true ], [ "Offen", false ] ], {}, aria: { label: "Exklusiv oder offen" } %>
     </div>
 
-    <div class="page-row datebox">
-      <div class="field">
-        <label class="legend" for="reservation_start">Von:</label>
-        <%= form.datetime_local_field :start %>
-      </div>
-      <div class="field">
-        <label class="legend" for="reservation_finish">Bis:</label>
-        <%= form.datetime_local_field :finish %>
-      </div>
-    </div>
+    <%= form.label :comment, "Kommentar", class: "form-grid__wide" %>
+    <%= form.text_area :comment, rows: 3, class: "form-grid__wide" %>
 
-    <div class="page-row">
-      <label class="legend">Reservations-Typ:</label>
-      <div class="type-row">
-        <%= form.select :type_of_reservation, Reservation.reservation_types, prompt: "Type", selected: form.object.classified_type %>
-        <%= form.select :is_exclusive, [ [ "Exklusiv", true ], [ "Offen", false ] ] %>
-      </div>
-    </div>
-
-    <div class="page-row">
-      <label class="legend" for="reservation_comment">Kommentar:</label>
-      <%= form.text_area :comment, rows: 3 %>
-    </div>
-
-    <div class="page-row reservationform__submit">
+    <div class="form-grid__actions">
       <%= submit_tag "Speichern", class: "submit" %>
-      <%= link_to "Abbrechen", { controller: "reservations", action: "index" }, class: "cancel", data: { turbo_frame: "_top" } %>
+      <%= link_to "Abbrechen", { controller: "reservations", action: "index" }, class: "button-secondary", data: { turbo_frame: "_top" } %>
     </div>
   <% end %>
 

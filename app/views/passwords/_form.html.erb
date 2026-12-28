@@ -1,21 +1,15 @@
-<%= form_with scope: :user, url: password_path, method: :patch do |form| %>
-<%= hidden_field_tag :passkeys_supported, nil, data: { controller: "passkey-support-field" } %>
-<table class="reservation-detail">
-  <tr>
-    <td class="legend"><%= label_tag :old_password, "Altes Passwort:" %></td>
-    <td class="data"><%= password_field_tag :old_password, nil, autocomplete: "current-password" %></td>
-  </tr>
-  <tr>
-    <td class="legend"><%= form.label :password, "Neues Passwort:" %></td>
-    <td class="data"><%= form.password_field :password, size: 40, autocomplete: "new-password" %></td>
-  </tr>
-  <tr>
-    <td class="legend"><%= form.label :password_confirmation, "Bestätigen:" %></td>
-    <td class="data"><%= form.password_field :password_confirmation, size: 40, autocomplete: "new-password" %></td>
-  </tr>
-  <tr><td></td><td class="data"><%= render "shared/passphrase_hint" %></td></tr>
-</table>
-<%= submit_tag "Speichern", class: "submit" %>
+<%= form_with scope: :user, url: password_path, method: :patch, class: "form-grid" do |form| %>
+  <%= hidden_field_tag :passkeys_supported, nil, data: { controller: "passkey-support-field" } %>
+  <%= label_tag :old_password, "Altes Passwort" %>
+  <%= password_field_tag :old_password, nil, autocomplete: "current-password" %>
+  <%= form.label :password, "Neues Passwort" %>
+  <%= form.password_field :password, autocomplete: "new-password" %>
+  <%= form.label :password_confirmation, "Bestätigen" %>
+  <%= form.password_field :password_confirmation, autocomplete: "new-password" %>
+  <div class="form-grid__hint"><%= render "shared/passphrase_hint" %></div>
+  <div class="form-grid__actions">
+    <%= submit_tag "Speichern", class: "submit" %>
+  </div>
 <% end %>
 <p class="passkey-hint" hidden data-controller="passkey-support">
   Noch einfacher und sicherer als ein Passwort ist ein Passkey: Anmelden per Fingerabdruck, Gesichtserkennung oder Geräte-Code. <%= link_to "Passkeys verwalten", passkeys_path %>

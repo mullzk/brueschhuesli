@@ -1,0 +1,99 @@
+/* Form module — a form is itself a two-column grid of labels and fields. */
+
+.form-grid {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 0.8rem;
+  max-width: 40rem;
+}
+
+.form-grid > label {
+  font-weight: 600;
+}
+
+.form-grid > :is(input, select, textarea) {
+  width: 100%;
+  max-width: 40ch;
+}
+
+.form-grid__wide {
+  grid-column: 1 / -1;
+}
+
+.form-grid > label.form-grid__wide {
+  margin-bottom: -0.45rem;
+}
+
+.form-grid > .form-grid__wide:is(input, select, textarea) {
+  max-width: none;
+}
+
+.form-grid__hint {
+  grid-column: 2;
+}
+
+.form-grid__hint > :last-child {
+  margin-bottom: 0;
+}
+
+.form-grid__actions {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem;
+  margin-top: 0.3rem;
+}
+
+input.submit,
+button.submit {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  padding: 0.55rem 1.3rem;
+}
+
+input.submit:hover,
+button.submit:hover {
+  background: var(--accent-d);
+}
+
+.button-secondary {
+  display: inline-block;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  padding: 0.55rem 1.3rem;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* Its display would otherwise override the hidden attribute. */
+.button-secondary[hidden] {
+  display: none;
+}
+
+.button-secondary:hover {
+  background: var(--tint-2);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+@media (max-width: 30rem) {
+  .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .form-grid > label {
+    margin-bottom: -0.45rem;
+  }
+
+  .form-grid__hint,
+  .form-grid__actions {
+    grid-column: 1;
+  }
+}
