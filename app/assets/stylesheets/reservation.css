@@ -141,77 +141,9 @@ div.reservation div.actions {
   font-size: 0.86rem;
 }
 
-.reservationform label.legend {
-  font-weight: bold;
-}
-
-.reservationform .page-row {
-  margin-bottom: 1.1rem;
-}
-
-.reservationform .field {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-}
-
-.reservationform .field .legend {
-  flex: 0 0 auto;
-}
-
-.reservationform .field select,
-.reservationform .field input[type="datetime-local"] {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.reservationform .datebox {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.8rem 1rem;
-}
-
-.reservationform .datebox .field {
-  flex: 1 1 14rem;
-}
-
 .reservationform .type-row {
   display: flex;
   gap: 0.6rem;
-  margin-top: 0.35rem;
-}
-
-.reservationform textarea {
-  display: block;
-  width: 100%;
-  margin-top: 0.35rem;
-}
-
-.reservationform__submit {
-  display: flex;
-  align-items: center;
-  gap: 1.2rem;
-}
-
-.reservationform .submit {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-  font-weight: 600;
-  padding: 0.55rem 1.5rem;
-}
-
-.reservationform .submit:hover {
-  background: var(--accent-d);
-}
-
-.reservationform .cancel {
-  color: var(--muted);
-  text-decoration: none;
-}
-
-.reservationform .cancel:hover {
-  text-decoration: underline;
 }
 
 .reservationform__actions {
