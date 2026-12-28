@@ -130,6 +130,29 @@ class FormLayoutControllerSpecTest < ActionDispatch::IntegrationTest
     assert_select "form.form-grid > .form-grid__hint .passphrase-hint"
   end
 
+  test "the login form is a labelled grid without a table" do
+    get new_session_path
+
+    assert_labelled_form_grid
+    assert_labels_without_colon
+  end
+
+  test "the login form sets login and the passkey button side by side" do
+    get new_session_path
+
+    assert_select "form.form-grid > .form-grid__actions" do
+      assert_select "input[type=submit].submit[value=Login]"
+      assert_select "button[type=button][hidden].button-secondary", text: "Mit Passkey anmelden"
+    end
+  end
+
+  test "forgotten password stays a text link below the login form" do
+    get new_session_path
+
+    assert_select "form.form-grid a", count: 0
+    assert_select "a:not(.button-secondary)[href=?]", new_password_reset_path, text: "Passwort vergessen?"
+  end
+
   private
 
   def assert_labelled_form_grid
@@ -162,26 +185,3 @@ class FormLayoutControllerSpecTest < ActionDispatch::IntegrationTest
     field["id"].present? && css_select("form.form-grid > label[for='#{field['id']}']").any?
   end
 end
-
-#   test "the login form is a labelled grid without a table" do
-#     get new_session_path
-#
-#     assert_labelled_form_grid
-#     assert_labels_without_colon
-#   end
-#
-#   test "the login form sets login and the passkey button side by side" do
-#     get new_session_path
-#
-#     assert_select "form.form-grid > .form-grid__actions" do
-#       assert_select "input[type=submit].submit[value=Login]"
-#       assert_select "button[type=button][hidden].button-secondary", text: "Mit Passkey anmelden"
-#     end
-#   end
-#
-#   test "forgotten password stays a text link below the login form" do
-#     get new_session_path
-#
-#     assert_select "form.form-grid a", count: 0
-#     assert_select "a:not(.button-secondary)[href=?]", new_password_reset_path, text: "Passwort vergessen?"
-#   end

@@ -12,8 +12,8 @@ export default class extends Controller {
   static values = { optionsUrl: String, url: String }
 
   connect() {
-    this.element.hidden = !passkeysSupported()
-    if (!this.element.hidden) this.offerAutofill()
+    this.buttonTarget.hidden = !passkeysSupported()
+    if (!this.buttonTarget.hidden) this.offerAutofill()
   }
 
   disconnect() {

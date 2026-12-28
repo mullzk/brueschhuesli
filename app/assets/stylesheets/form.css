@@ -38,7 +38,7 @@
 }
 
 .form-grid__actions {
-  grid-column: 1 / -1;
+  grid-column: 2;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -72,6 +72,11 @@ button.submit:hover {
   cursor: pointer;
 }
 
+/* Its display would otherwise override the hidden attribute. */
+.button-secondary[hidden] {
+  display: none;
+}
+
 .button-secondary:hover {
   background: var(--tint-2);
   color: var(--ink);
@@ -87,7 +92,8 @@ button.submit:hover {
     margin-bottom: -0.45rem;
   }
 
-  .form-grid__hint {
+  .form-grid__hint,
+  .form-grid__actions {
     grid-column: 1;
   }
 }

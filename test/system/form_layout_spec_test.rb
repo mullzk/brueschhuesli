@@ -28,6 +28,12 @@ class FormLayoutSystemSpecTest < ApplicationSystemTestCase
     assert_side_by_side "input[type=submit][value=Speichern]", "a.button-secondary"
   end
 
+  test "the reservation buttons line up with the field column" do
+    open_new_reservation_form
+
+    assert_equal rect("#reservation_user_id")[:left], rect("input[type=submit][value=Speichern]")[:left]
+  end
+
   test "on a phone the label sits above its field" do
     resize_to(:mobile)
     open_new_reservation_form
@@ -37,6 +43,29 @@ class FormLayoutSystemSpecTest < ApplicationSystemTestCase
 
     assert_operator field[:top], :>=, label[:bottom]
     assert_equal label[:left], field[:left]
+  end
+
+  test "login and the passkey button stand side by side" do
+    visit new_session_path
+
+    assert_button "Mit Passkey anmelden"
+
+    assert_side_by_side "input[type=submit][value=Login]", "button.button-secondary"
+  end
+
+  test "the login buttons line up with the field column" do
+    visit new_session_path
+
+    assert_equal rect("#name")[:left], rect("input[type=submit][value=Login]")[:left]
+  end
+
+  test "on a phone login and the passkey button still stand side by side" do
+    resize_to(:mobile)
+    visit new_session_path
+
+    assert_button "Mit Passkey anmelden"
+
+    assert_side_by_side "input[type=submit][value=Login]", "button.button-secondary"
   end
 
   private
@@ -61,18 +90,3 @@ class FormLayoutSystemSpecTest < ApplicationSystemTestCase
     assert_operator second[:left], :>, first[:right]
   end
 end
-
-#   test "login and the passkey button stand side by side" do
-#     visit new_session_path
-#     assert_button "Mit Passkey anmelden"
-#
-#     assert_side_by_side "input[type=submit][value=Login]", "button.button-secondary"
-#   end
-#
-#   test "on a phone login and the passkey button still stand side by side" do
-#     resize_to(:mobile)
-#     visit new_session_path
-#     assert_button "Mit Passkey anmelden"
-#
-#     assert_side_by_side "input[type=submit][value=Login]", "button.button-secondary"
-#   end

@@ -17,12 +17,6 @@
   color: var(--muted);
 }
 
-.reservation-detail input {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 40ch;
-}
-
 .passphrase-hint {
   max-width: 60ch;
   font-size: smaller;
