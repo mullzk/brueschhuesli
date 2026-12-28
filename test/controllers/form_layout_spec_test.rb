@@ -71,6 +71,65 @@ class FormLayoutControllerSpecTest < ActionDispatch::IntegrationTest
     assert_labels_without_colon
   end
 
+  test "the password reset request form is a labelled grid without a table" do
+    get new_password_reset_path
+
+    assert_labelled_form_grid
+    assert_labels_without_colon
+  end
+
+  test "the password reset request sets send and back to login side by side" do
+    get new_password_reset_path
+
+    assert_select "form.form-grid > .form-grid__actions" do
+      assert_select "input[type=submit].submit[value='Link senden']"
+      assert_select "a.button-secondary[href=?]", new_session_path, text: "Zurück zum Login"
+    end
+  end
+
+  test "the new password form after a reset is a labelled grid with the passphrase hint in the field column" do
+    get edit_password_reset_path(token: create(:user).password_reset_token)
+
+    assert_labelled_form_grid
+    assert_labels_without_colon
+    assert_select "form.form-grid > .form-grid__hint .passphrase-hint"
+  end
+
+  test "the password change form is a labelled grid with the passphrase hint in the field column" do
+    login_as_user
+    get edit_password_path
+
+    assert_labelled_form_grid
+    assert_labels_without_colon
+    assert_select "form.form-grid > .form-grid__hint .passphrase-hint"
+  end
+
+  test "the own account form is a labelled grid without a table" do
+    login_as_user
+    get account_path
+
+    assert_labelled_form_grid
+    assert_labels_without_colon
+  end
+
+  test "the new user form is a labelled grid with the passphrase hint in the field column" do
+    login_as_owner
+    get new_user_path
+
+    assert_labelled_form_grid
+    assert_labels_without_colon
+    assert_select "form.form-grid > .form-grid__hint .passphrase-hint"
+  end
+
+  test "the user edit form is a labelled grid with the passphrase hint in the field column" do
+    login_as_owner
+    get edit_user_path(create(:user, name: "Edited", email: "edited@example.com"))
+
+    assert_labelled_form_grid
+    assert_labels_without_colon
+    assert_select "form.form-grid > .form-grid__hint .passphrase-hint"
+  end
+
   private
 
   def assert_labelled_form_grid
@@ -104,65 +163,6 @@ class FormLayoutControllerSpecTest < ActionDispatch::IntegrationTest
   end
 end
 
-#   test "the password reset request form is a labelled grid without a table" do
-#     get new_password_reset_path
-#
-#     assert_labelled_form_grid
-#     assert_labels_without_colon
-#   end
-#
-#   test "the password reset request sets send and back to login side by side" do
-#     get new_password_reset_path
-#
-#     assert_select "form.form-grid > .form-grid__actions" do
-#       assert_select "input[type=submit].submit[value='Link senden']"
-#       assert_select "a.button-secondary[href=?]", new_session_path, text: "Zurück zum Login"
-#     end
-#   end
-#
-#   test "the new password form after a reset is a labelled grid with the passphrase hint in the field column" do
-#     get edit_password_reset_path(token: create(:user).password_reset_token)
-#
-#     assert_labelled_form_grid
-#     assert_labels_without_colon
-#     assert_select "form.form-grid > .form-grid__hint .passphrase-hint"
-#   end
-#
-#   test "the password change form is a labelled grid with the passphrase hint in the field column" do
-#     login_as_user
-#     get edit_password_path
-#
-#     assert_labelled_form_grid
-#     assert_labels_without_colon
-#     assert_select "form.form-grid > .form-grid__hint .passphrase-hint"
-#   end
-#
-#   test "the own account form is a labelled grid without a table" do
-#     login_as_user
-#     get account_path
-#
-#     assert_labelled_form_grid
-#     assert_labels_without_colon
-#   end
-#
-#   test "the new user form is a labelled grid with the passphrase hint in the field column" do
-#     login_as_owner
-#     get new_user_path
-#
-#     assert_labelled_form_grid
-#     assert_labels_without_colon
-#     assert_select "form.form-grid > .form-grid__hint .passphrase-hint"
-#   end
-#
-#   test "the user edit form is a labelled grid with the passphrase hint in the field column" do
-#     login_as_owner
-#     get edit_user_path(create(:user, name: "Edited", email: "edited@example.com"))
-#
-#     assert_labelled_form_grid
-#     assert_labels_without_colon
-#     assert_select "form.form-grid > .form-grid__hint .passphrase-hint"
-#   end
-#
 #   test "the login form is a labelled grid without a table" do
 #     get new_session_path
 #
