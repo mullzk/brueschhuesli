@@ -57,7 +57,9 @@ export default class extends Controller {
 
   pointerMove(event) {
     if (!this.startDate) return
-    const cell = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-date]")
+    const cell = document
+      .elementFromPoint(event.clientX, event.clientY)
+      ?.closest("[data-date]")
     if (!cell) return
     this.lastDate = cell.dataset.date
     if (this.lastDate !== this.startDate) this.dragged = true
@@ -100,7 +102,9 @@ export default class extends Controller {
   }
 
   clearHighlight() {
-    this.cells().forEach((cell) => cell.classList.remove("calendar__cell--selecting"))
+    this.cells().forEach((cell) => {
+      cell.classList.remove("calendar__cell--selecting")
+    })
   }
 
   cells() {
@@ -119,7 +123,9 @@ export default class extends Controller {
 
   loadNext() {
     const links = this.monthsTarget.querySelectorAll("[data-next-month-url]")
-    const url = links.length ? links[links.length - 1].dataset.nextMonthUrl : null
+    const url = links.length
+      ? links[links.length - 1].dataset.nextMonthUrl
+      : null
     if (url) this.insert("beforeend", url)
   }
 
@@ -135,13 +141,15 @@ export default class extends Controller {
     if (this.loading) return Promise.resolve()
     this.loading = true
     this.showHint()
-    const anchor = position === "afterbegin" ? this.monthsTarget.firstElementChild : null
+    const anchor =
+      position === "afterbegin" ? this.monthsTarget.firstElementChild : null
     const anchorTop = anchor?.getBoundingClientRect().top
     return fetch(url, { credentials: "same-origin" })
       .then((response) => response.text())
       .then((html) => {
         this.monthsTarget.insertAdjacentHTML(position, html)
-        if (anchor) window.scrollBy(0, anchor.getBoundingClientRect().top - anchorTop)
+        if (anchor)
+          window.scrollBy(0, anchor.getBoundingClientRect().top - anchorTop)
       })
       .finally(() => {
         this.hideHint()
@@ -152,7 +160,8 @@ export default class extends Controller {
   updateTodayButton() {
     if (!this.hasTodayTarget) return
     const cell = this.todayCell()
-    const belowViewport = cell && cell.getBoundingClientRect().top > window.innerHeight
+    const belowViewport =
+      cell && cell.getBoundingClientRect().top > window.innerHeight
     this.todayTarget.hidden = !belowViewport
   }
 
@@ -161,7 +170,9 @@ export default class extends Controller {
   }
 
   nearBottom() {
-    return window.innerHeight + window.scrollY > document.body.scrollHeight - 400
+    return (
+      window.innerHeight + window.scrollY > document.body.scrollHeight - 400
+    )
   }
 
   showHint() {

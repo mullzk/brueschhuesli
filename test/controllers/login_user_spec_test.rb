@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "webauthn/fake_client"
 
 class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
   setup { stub_smtp_credentials }
@@ -799,7 +800,7 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
 
     get root_path
 
-    assert_equal [ "Reservationen", "Passwort ändern", "Abmelden" ], restricted_and_basic_nav_links
+    assert_equal [ "Reservationen", "Meine Daten", "Abmelden" ], restricted_and_basic_nav_links
   end
 
   test "the navigation offers members everything" do
@@ -807,7 +808,7 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
 
     get root_path
 
-    assert_equal [ "Reservationen", "Abrechnung", "Benutzer", "Passwort ändern", "Abmelden" ], restricted_and_basic_nav_links
+    assert_equal [ "Reservationen", "Abrechnung", "Benutzer", "Meine Daten", "Abmelden" ], restricted_and_basic_nav_links
   end
 
   test "the local login page offers a login form for a house account" do
@@ -893,7 +894,1084 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
     assert_redirected_to root_path
   end
 
+  test "passkey registration requires a login" do
+    get new_passkey_registration_path, as: :json
+
+    assert_redirected_to new_session_path
+
+    post passkey_registration_path, params: { credential: browser_credential, nickname: "iPhone" }, as: :json
+
+    assert_redirected_to new_session_path
+  end
+
+  test "the house login cannot register a passkey" do
+    login_as_user(role: :shared_account)
+    WebAuthn::RelyingParty.any_instance.expects(:verify_registration).never
+
+    get new_passkey_registration_path, as: :json
+
+    assert_access_denied
+
+    post passkey_registration_path, params: { credential: browser_credential, nickname: "iPhone" }, as: :json
+
+    assert_access_denied
+    assert_equal 0, Passkey.count
+  end
+
+  test "the first registration options give the user a lasting webauthn handle" do
+    user = login_as_user
+
+    first = request_registration_options
+    second = request_registration_options
+
+    assert_predicate user.reload.webauthn_id, :present?
+    assert_equal user.webauthn_id, first.dig("user", "id")
+    assert_equal user.webauthn_id, second.dig("user", "id")
+  end
+
+  test "the registration options ask for a discoverable, verified passkey for this site" do
+    login_as_user(name: "Anna Muster")
+
+    options = request_registration_options
+
+    assert_equal({ "id" => "www.example.com", "name" => "Brüschhüsli" }, options["rp"])
+    assert_equal "Anna Muster", options.dig("user", "name")
+    assert_equal "Anna Muster", options.dig("user", "displayName")
+    assert_equal "required", options.dig("authenticatorSelection", "residentKey")
+    assert_equal "required", options.dig("authenticatorSelection", "userVerification")
+    assert_equal "none", options["attestation"]
+    assert_predicate options["challenge"], :present?
+  end
+
+  test "the relying party id leaves out the port" do
+    host! "brueschhuesli.test:3000"
+    login_as_user
+
+    assert_equal "brueschhuesli.test", request_registration_options.dig("rp", "id")
+  end
+
+  test "the registration options exclude the user's own passkeys only" do
+    user = login_as_user
+    create(:passkey, user: user, external_id: "own-credential")
+    create(:passkey, external_id: "someone-elses-credential")
+
+    excluded = request_registration_options["excludeCredentials"].pluck("id")
+
+    assert_equal [ "own-credential" ], excluded
+  end
+
+  test "a verified registration stores the passkey" do
+    user = login_as_user
+    request_registration_options
+    accept_registration(id: "new-credential", public_key: "raw cose key".b, sign_count: 7)
+
+    post passkey_registration_path, params: { credential: browser_credential, nickname: "Annas iPhone" }, as: :json
+
+    assert_response :created
+    passkey = user.passkeys.sole
+
+    assert_equal({ "id" => passkey.id, "nickname" => "Annas iPhone" }, response.parsed_body)
+    assert_equal "new-credential", passkey.external_id
+    assert_equal "raw cose key".b, Base64.urlsafe_decode64(passkey.public_key)
+    assert_equal 7, passkey.sign_count
+  end
+
+  test "the registration is verified against the issued challenge and requires user verification" do
+    login_as_user
+    issued = request_registration_options["challenge"]
+    WebAuthn::RelyingParty.any_instance.expects(:verify_registration)
+                          .with(anything, issued, user_verification: true)
+                          .returns(verified_credential)
+
+    post passkey_registration_path, params: { credential: browser_credential, nickname: "iPhone" }, as: :json
+
+    assert_response :created
+  end
+
+  test "a registration challenge can be used only once" do
+    user = login_as_user
+    request_registration_options
+    accept_registration(id: "first-credential")
+    post passkey_registration_path, params: { credential: browser_credential, nickname: "iPhone" }, as: :json
+
+    accept_registration(id: "replayed-credential")
+    post passkey_registration_path, params: { credential: browser_credential, nickname: "iPhone" }, as: :json
+
+    assert_registration_rejected
+    assert_equal [ "first-credential" ], user.passkeys.pluck(:external_id)
+  end
+
+  test "a registration without requested options is rejected unverified" do
+    login_as_user
+    WebAuthn::RelyingParty.any_instance.expects(:verify_registration).never
+
+    post passkey_registration_path, params: { credential: browser_credential, nickname: "iPhone" }, as: :json
+
+    assert_registration_rejected
+  end
+
+  test "a registration that fails verification is rejected and uses up the challenge" do
+    user = login_as_user
+    request_registration_options
+    WebAuthn::RelyingParty.any_instance.stubs(:verify_registration).raises(WebAuthn::ChallengeVerificationError)
+
+    post passkey_registration_path, params: { credential: browser_credential, nickname: "iPhone" }, as: :json
+
+    assert_registration_rejected
+
+    accept_registration(id: "late-credential")
+    post passkey_registration_path, params: { credential: browser_credential, nickname: "iPhone" }, as: :json
+
+    assert_registration_rejected
+    assert_empty user.passkeys
+  end
+
+  test "a passkey already registered elsewhere is rejected" do
+    create(:passkey, external_id: "taken-credential")
+    user = login_as_user
+    request_registration_options
+    accept_registration(id: "taken-credential")
+
+    post passkey_registration_path, params: { credential: browser_credential, nickname: "iPhone" }, as: :json
+
+    assert_registration_rejected
+    assert_empty user.passkeys
+  end
+
+  test "a registration whose raw id contradicts its id is rejected" do
+    user = login_as_user
+    credential = device_credential.merge("rawId" => Base64.urlsafe_encode64("another credential", padding: false))
+
+    post passkey_registration_path, params: { credential: credential, nickname: "iPhone" }, as: :json
+
+    assert_registration_rejected
+    assert_empty user.passkeys
+  end
+
+  test "a registration with an unreadable attestation is rejected" do
+    user = login_as_user
+    credential = device_credential.deep_merge("response" => { "attestationObject" => Base64.urlsafe_encode64("not cbor") })
+
+    post passkey_registration_path, params: { credential: credential, nickname: "iPhone" }, as: :json
+
+    assert_registration_rejected
+    assert_empty user.passkeys
+  end
+
+  test "without a nickname the passkey is named after the device" do
+    login_as_user
+
+    {
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15" => "iPhone",
+      "Mozilla/5.0 (iPad; CPU OS 18_2 like Mac OS X) AppleWebKit/605.1.15" => "iPad",
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15" => "Mac",
+      "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36" => "Android",
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" => "Windows",
+      "curl/8.7.1" => "Passkey"
+    }.each_with_index do |(user_agent, nickname), index|
+      assert_equal nickname, register_without_nickname(user_agent, "credential-#{index}").nickname, user_agent
+    end
+  end
+
+  test "members see the user list without any actions" do
+    login_as_user
+    other = create(:user)
+
+    get users_path
+
+    assert_select "td", other.name
+    assert_select "th", text: "Aktionen", count: 0
+    assert_select "a[href=?]", edit_user_path(other), count: 0
+    assert_select "a[href=?]", user_path(other), count: 0
+    assert_select "a[href=?]", abrechnung_benutzer_path(id: other.id), count: 0
+    assert_select "a[href=?]", new_user_path, count: 0
+  end
+
+  test "owners see the actions on the user list" do
+    login_as_owner
+    other = create(:user)
+
+    get users_path
+
+    assert_select "a[href=?]", edit_user_path(other)
+    assert_select "a[href=?][data-turbo-method=delete]", user_path(other)
+    assert_select "a[href=?]", abrechnung_benutzer_path(id: other.id)
+    assert_select "a[href=?]", new_user_path, text: "Benutzer hinzufügen"
+  end
+
+  test "the user list no longer links to the password change" do
+    login_as_owner
+
+    get users_path
+
+    assert_select "a[href=?]", edit_password_path, count: 0
+  end
+
+  test "only owners edit user records, not even their own" do
+    member = login_as_user(password: "the member passphrase")
+
+    get edit_user_path(member)
+
+    assert_access_denied
+
+    patch user_path(member), params: { user: { telefon: "079", password: "a new passphrase", password_confirmation: "a new passphrase" } }
+
+    assert_access_denied
+    assert_nil member.reload.telefon
+    assert User.authenticate(member.name, "the member passphrase")
+  end
+
+  test "the account page requires a login" do
+    get account_path
+
+    assert_redirected_to new_session_path
+  end
+
+  test "the house login has no account page" do
+    house = login_as_user(role: :shared_account)
+
+    get account_path
+
+    assert_access_denied
+
+    patch account_path, params: { user: { telefon: "079" } }
+
+    assert_access_denied
+    assert_nil house.reload.telefon
+  end
+
+  test "the account page shows the own data without password or role" do
+    user = login_as_user(name: "Anna", email: "anna@example.com")
+    user.update!(telefon: "079 123 45 67")
+
+    get account_path
+
+    assert_response :success
+    assert_select "h1", "Meine Daten"
+    assert_select "form[action=?]", account_path do
+      assert_select "input[name=?][value=?]", "user[name]", "Anna"
+      assert_select "input[name=?][value=?]", "user[email]", "anna@example.com"
+      assert_select "input[name=?][value=?]", "user[telefon]", "079 123 45 67"
+      assert_select "input[type=password]", count: 0
+      assert_select "[name=?]", "user[role]", count: 0
+    end
+  end
+
+  test "the account page links to the password change and, hidden, to the passkeys" do
+    login_as_user
+
+    get account_path
+
+    assert_select "a[href=?]", edit_password_path, text: "Passwort ändern"
+    assert_hidden_link passkeys_path, text: "Passkeys verwalten"
+  end
+
+  test "a user updates their own data, the name included" do
+    user = login_as_user(name: "Anna", password: "the anna passphrase")
+
+    patch account_path, params: { user: { name: "Anna Muster", email: "anna.muster@example.com", telefon: "079" } }
+
+    assert_redirected_to account_path
+    assert_equal "Angaben gespeichert.", flash[:notice]
+    assert_equal [ "Anna Muster", "anna.muster@example.com", "079" ], user.reload.values_at(:name, :email, :telefon)
+    assert User.authenticate("Anna Muster", "the anna passphrase")
+  end
+
+  test "the account page ignores a submitted role or password" do
+    user = login_as_user(password: "the member passphrase")
+
+    patch account_path, params: { user: { telefon: "079", role: "owner", password: "a new passphrase", password_confirmation: "a new passphrase" } }
+
+    assert_equal "079", user.reload.telefon
+    assert_predicate user, :member?
+    assert User.authenticate(user.name, "the member passphrase")
+  end
+
+  test "invalid data on the account page is rejected" do
+    user = login_as_user(email: "anna@example.com")
+    create(:user, name: "Taken")
+
+    patch account_path, params: { user: { name: "Taken", email: "" } }
+
+    assert_response :unprocessable_content
+    assert_select "#error_explanation"
+    assert_equal "anna@example.com", user.reload.email
+  end
+
+  test "the passkey list requires a login" do
+    get passkeys_path
+
+    assert_redirected_to new_session_path
+  end
+
+  test "the house login has no passkey list and cannot touch passkeys" do
+    login_as_user(role: :shared_account)
+    passkey = create(:passkey, nickname: "Annas iPhone")
+
+    get passkeys_path
+
+    assert_access_denied
+
+    patch passkey_path(passkey), params: { passkey: { nickname: "Haus" } }
+
+    assert_access_denied
+
+    delete passkey_path(passkey)
+
+    assert_access_denied
+    assert_equal "Annas iPhone", passkey.reload.nickname
+  end
+
+  test "the passkey list shows the own passkeys with their dates" do
+    user = login_as_user
+    travel_to Time.zone.local(2026, 12, 1, 10) do
+      create(:passkey, user: user, nickname: "Annas iPhone")
+      create(:passkey, user: user, nickname: "Laptop", last_used_at: Time.zone.local(2026, 12, 20, 18))
+    end
+    create(:passkey, nickname: "Fremdes Handy")
+
+    get passkeys_path
+
+    assert_response :success
+    assert_select "input[name=?][value=?]", "passkey[nickname]", "Annas iPhone"
+    assert_select "input[name=?][value=?]", "passkey[nickname]", "Laptop"
+    assert_select "input[value=?]", "Fremdes Handy", count: 0
+    assert_match "01.12.2026", response.body
+    assert_match "20.12.2026", response.body
+    assert_match "noch nie", response.body
+  end
+
+  test "the add button is rendered hidden until the browser proves passkey support" do
+    login_as_user
+
+    get passkeys_path
+
+    assert_select "button[hidden], [hidden] button", text: "Passkey hinzufügen"
+  end
+
+  test "renaming a passkey" do
+    user = login_as_user
+    passkey = create(:passkey, user: user, nickname: "Mac")
+
+    patch passkey_path(passkey), params: { passkey: { nickname: "Büro-Laptop" } }
+
+    assert_redirected_to passkeys_path
+    assert_equal "Passkey umbenannt.", flash[:notice]
+    assert_equal "Büro-Laptop", passkey.reload.nickname
+  end
+
+  test "a blank or overlong nickname is rejected" do
+    user = login_as_user
+    passkey = create(:passkey, user: user, nickname: "Mac")
+
+    [ "", "x" * 256 ].each do |nickname|
+      patch passkey_path(passkey), params: { passkey: { nickname: nickname } }
+
+      assert_response :unprocessable_content
+      assert_equal "Mac", passkey.reload.nickname
+    end
+  end
+
+  test "renaming changes nothing but the nickname" do
+    user = login_as_user
+    passkey = create(:passkey, user: user, external_id: "the-credential", sign_count: 3)
+
+    patch passkey_path(passkey), params: { passkey: { nickname: "Laptop", external_id: "forged", sign_count: 0, user_id: create(:user).id } }
+
+    passkey.reload
+
+    assert_equal [ "the-credential", 3, user ], [ passkey.external_id, passkey.sign_count, passkey.user ]
+  end
+
+  test "removing a passkey" do
+    user = login_as_user
+    passkey = create(:passkey, user: user)
+
+    delete passkey_path(passkey)
+
+    assert_redirected_to passkeys_path
+    assert_equal "Passkey entfernt.", flash[:notice]
+    assert_not Passkey.exists?(passkey.id)
+  end
+
+  test "removing asks first and says the passkey stays on the device" do
+    user = login_as_user
+    create(:passkey, user: user, nickname: "Annas iPhone")
+
+    get passkeys_path
+
+    assert_select "[data-turbo-confirm*=?][data-turbo-confirm*=?]", "Annas iPhone", "Schlüsselbund"
+  end
+
+  test "another user's passkey can neither be renamed nor removed" do
+    login_as_user
+    passkey = create(:passkey, nickname: "Fremdes Handy")
+
+    patch passkey_path(passkey), params: { passkey: { nickname: "Meins" } }
+
+    assert_response :not_found
+
+    delete passkey_path(passkey)
+
+    assert_response :not_found
+    assert_equal "Fremdes Handy", passkey.reload.nickname
+  end
+
+  test "the own password form points to passkeys, hidden until the browser supports them" do
+    login_as_user
+
+    get edit_password_path
+
+    assert_hidden_link passkeys_path, text: /Passkey/
+  end
+
+  test "only the own password form mentions passkeys" do
+    owner = login_as_owner
+
+    [ new_user_path, edit_user_path(owner), edit_password_reset_path(token: owner.password_reset_token) ].each do |path|
+      get path
+
+      assert_select "a[href=?]", passkeys_path, { count: 0 }, path
+    end
+  end
+
+  test "the reservation overview requires a login" do
+    get account_reservations_path
+
+    assert_redirected_to new_session_path
+  end
+
+  test "the house login has no reservation overview" do
+    login_as_user(role: :shared_account)
+
+    get account_reservations_path
+
+    assert_access_denied
+  end
+
+  test "externals have no reservation overview" do
+    external = create(:user, role: :external, responsible_user: create(:user, role: :owner))
+    log_in(external.name, "correct horse battery")
+
+    get account_reservations_path
+
+    assert_access_denied
+
+    get account_path
+
+    assert_select "a[href=?]", account_reservations_path, count: 0
+  end
+
+  test "the account page links to the reservation overview of owners and members" do
+    %i[owner member].each do |role|
+      login_as_user(name: "#{role} user", email: "#{role}@example.com", role: role)
+
+      get account_path
+
+      assert_select "a[href=?]", account_reservations_path, { text: "Meine Reservationen" }, role
+    end
+  end
+
+  test "the reservation overview lists upcoming reservations soonest first, then past ones latest first" do
+    user = login_as_user
+    reserve(user, "2026-03-01 10:00", "2026-03-02 10:00")
+    reserve(user, "2026-08-01 10:00", "2026-08-02 10:00")
+    reserve(user, "2026-05-01 10:00", "2026-05-02 10:00")
+    reserve(user, "2026-07-01 10:00", "2026-07-02 10:00")
+
+    travel_to(at("2026-06-15 12:00")) { get account_reservations_path }
+
+    assert_response :success
+    assert_select "h1", "Meine Reservationen"
+    assert_appear_in_order "Laufend und kommend", "01.07.2026 10:00", "01.08.2026 10:00",
+                           "Vergangen", "01.05.2026 10:00", "01.03.2026 10:00"
+  end
+
+  test "the reservation overview shows period, type and comment but no costs" do
+    user = login_as_user
+    create(:reservation, user: user, start: at("2026-07-01 10:00"), finish: at("2026-07-04 10:00"),
+                         type_of_reservation: Reservation::FERIENAUFENTHALT, is_exclusive: true, comment: "Mit Grosseltern")
+
+    travel_to(at("2026-06-15 12:00")) { get account_reservations_path }
+
+    assert_match "01.07.2026 10:00", response.body
+    assert_match "04.07.2026 10:00", response.body
+    assert_match "Ferienaufenthalt, exklusiv", response.body
+    assert_match "Mit Grosseltern", response.body
+    assert_no_match(/\d\.-/, response.body)
+  end
+
+  test "the reservation overview offers no way to edit" do
+    user = login_as_user
+    reservation = reserve(user, "2026-07-01 10:00", "2026-07-02 10:00")
+
+    travel_to(at("2026-06-15 12:00")) { get account_reservations_path }
+
+    assert_select "a[href=?]", edit_reservation_path(reservation), count: 0
+    assert_select "a[href=?]", reservation_path(reservation), count: 0
+  end
+
+  test "the reservation overview says so when there is nothing to list" do
+    login_as_user
+
+    get account_reservations_path
+
+    assert_response :success
+    assert_match "Keine Reservationen.", response.body
+  end
+
+  test "the login name field offers passkeys to the autofill of the browser" do
+    get new_session_path
+
+    assert_select "input[name=name][autocomplete=?]", "username webauthn"
+  end
+
+  test "the passkey login button stays hidden until the browser proves support" do
+    get new_session_path
+
+    assert_select "button[hidden], [hidden] button", text: "Mit Passkey anmelden"
+  end
+
+  test "the passkey login options need no login and accept any passkey of this site with user verification" do
+    get new_passkey_session_path, as: :json
+
+    assert_response :success
+    options = response.parsed_body
+
+    assert_predicate options["challenge"], :present?
+    assert_equal "www.example.com", options["rpId"]
+    assert_equal "required", options["userVerification"]
+    assert_empty options.fetch("allowCredentials", [])
+  end
+
+  test "a passkey logs its user in and leads to the calendar" do
+    anna = create(:user, name: "Anna Muster")
+    device = new_device
+    save_passkey(device: device, user: anna)
+
+    log_in_with_passkey(assertion(device: device, user: anna))
+
+    assert_response :success
+    assert_equal({ "redirect" => root_path }, response.parsed_body)
+    assert_equal 1, anna.sessions.count
+
+    get root_path
+
+    assert_response :success
+  end
+
+  test "a passkey login records when the passkey was last used and its new signature counter" do
+    anna = create(:user, name: "Anna Muster")
+    device = new_device
+    passkey = save_passkey(device: device, user: anna)
+    counter_at_registration = passkey.sign_count
+
+    travel_to(at("2026-12-27 18:30")) { log_in_with_passkey(assertion(device: device, user: anna)) }
+
+    assert_equal at("2026-12-27 18:30"), passkey.reload.last_used_at
+    assert_operator passkey.sign_count, :>, counter_at_registration
+  end
+
+  test "a passkey answer logs in only once" do
+    anna = create(:user, name: "Anna Muster")
+    device = new_device
+    save_passkey(device: device, user: anna)
+    answer = assertion(device: device, user: anna)
+    log_in_with_passkey(answer)
+    delete session_path
+
+    log_in_with_passkey(answer)
+
+    assert_passkey_login_rejected
+  end
+
+  test "a passkey answering an outdated challenge is rejected" do
+    anna = create(:user, name: "Anna Muster")
+    device = new_device
+    save_passkey(device: device, user: anna)
+    outdated_challenge = request_login_challenge
+    request_login_challenge
+
+    log_in_with_passkey(assertion(device: device, user: anna, challenge: outdated_challenge))
+
+    assert_passkey_login_rejected
+  end
+
+  test "a passkey login without requested options is rejected" do
+    anna = create(:user, name: "Anna Muster")
+    device = new_device
+    save_passkey(device: device, user: anna)
+    answer = assertion(device: device, user: anna)
+    reset!
+
+    log_in_with_passkey(answer)
+
+    assert_passkey_login_rejected
+  end
+
+  test "a passkey answer without user verification is rejected" do
+    anna = create(:user, name: "Anna Muster")
+    device = new_device
+    save_passkey(device: device, user: anna)
+
+    log_in_with_passkey(assertion(device: device, user: anna, user_verified: false))
+
+    assert_passkey_login_rejected
+  end
+
+  test "a passkey answer collected on another site is rejected" do
+    anna = create(:user, name: "Anna Muster")
+    authenticator = WebAuthn::FakeAuthenticator.new
+    save_passkey(device: new_device(authenticator: authenticator), user: anna)
+    phishing_page = new_device(origin: "http://evil.example", authenticator: authenticator)
+
+    log_in_with_passkey(assertion(device: phishing_page, user: anna, rp_id: "www.example.com"))
+
+    assert_passkey_login_rejected
+  end
+
+  test "a passkey answer claiming the user handle of someone else is rejected" do
+    anna = create(:user, name: "Anna Muster")
+    bert = create(:user, name: "Bert Beispiel")
+    device = new_device
+    save_passkey(device: device, user: anna)
+    bert.ensure_webauthn_id
+
+    log_in_with_passkey(assertion(device: device, user: bert))
+
+    assert_passkey_login_rejected
+    assert_equal 0, bert.sessions.count
+  end
+
+  test "a passkey of a user who may no longer use passkeys is rejected" do
+    anna = create(:user, name: "Anna Muster")
+    device = new_device
+    save_passkey(device: device, user: anna)
+    anna.update!(role: :shared_account)
+
+    log_in_with_passkey(assertion(device: device, user: anna))
+
+    assert_passkey_login_rejected
+  end
+
+  test "a passkey removed from the account is answered with not found and a hint" do
+    anna = create(:user, name: "Anna Muster")
+    device = new_device
+    save_passkey(device: device, user: anna).destroy!
+
+    log_in_with_passkey(assertion(device: device, user: anna))
+
+    assert_response :not_found
+    assert_equal({ "error" => "Dieser Passkey ist nicht mehr gültig. Bitte mit Passwort anmelden." }, response.parsed_body)
+    assert_equal 0, Session.count
+  end
+
+  test "a passkey login request without a credential is a bad request" do
+    request_login_challenge
+
+    post passkey_session_path, params: {}, as: :json
+
+    assert_response :bad_request
+  end
+
+  test "a passkey answer whose raw id contradicts its id is rejected" do
+    anna = create(:user, name: "Anna Muster")
+    device = new_device
+    save_passkey(device: device, user: anna)
+    answer = assertion(device: device, user: anna)
+
+    log_in_with_passkey(answer.merge("rawId" => Base64.urlsafe_encode64("another credential", padding: false)))
+
+    assert_passkey_login_rejected
+  end
+
+  test "a passkey answer whose raw id is not base64 is rejected" do
+    anna = create(:user, name: "Anna Muster")
+    device = new_device
+    save_passkey(device: device, user: anna)
+    answer = assertion(device: device, user: anna)
+
+    log_in_with_passkey(answer.merge("rawId" => "not base64!"))
+
+    assert_passkey_login_rejected
+  end
+
+  test "a passkey answer with unreadable client data is rejected" do
+    anna = create(:user, name: "Anna Muster")
+    device = new_device
+    save_passkey(device: device, user: anna)
+    answer = assertion(device: device, user: anna)
+
+    log_in_with_passkey(answer.deep_merge("response" => { "clientDataJSON" => Base64.urlsafe_encode64("not json") }))
+
+    assert_passkey_login_rejected
+  end
+
+  test "failed passkey logins leave the password backoff alone" do
+    anna = create(:user, name: "Anna Muster")
+    device = new_device
+    save_passkey(device: device, user: anna)
+    freeze_time
+
+    log_in_with_passkey(assertion(device: device, user: anna, user_verified: false))
+    log_in("Anna Muster", "correct horse battery")
+
+    assert_redirected_to root_path
+  end
+
+  test "the eleventh passkey login from one address within three minutes is rejected" do
+    anna = create(:user, name: "Anna Muster")
+    device = new_device
+    save_passkey(device: device, user: anna)
+    10.times { log_in_with_passkey(assertion(device: device, user: anna)) }
+
+    log_in_with_passkey(assertion(device: device, user: anna))
+
+    assert_response :too_many_requests
+    assert_equal({ "error" => "Zu viele Anmeldeversuche. Bitte warte einen Moment und versuche es dann erneut." },
+                 response.parsed_body)
+  end
+
+  test "passkey logins and password logins count against separate address limits" do
+    anna = create(:user, name: "Anna Muster")
+    device = new_device
+    save_passkey(device: device, user: anna)
+    10.times { log_in("Anna Muster", "correct horse battery", ip: "10.0.0.1") }
+
+    log_in_with_passkey(assertion(device: device, user: anna), ip: "10.0.0.1")
+
+    assert_response :success
+
+    10.times { log_in_with_passkey(assertion(device: device, user: anna), ip: "10.0.0.2") }
+    log_in("Anna Muster", "correct horse battery", ip: "10.0.0.2")
+
+    assert_redirected_to root_path
+  end
+
+  test "the password forms carry an empty passkey support field for the browser to fill" do
+    user = login_as_user
+
+    [ edit_password_path, password_advice_path, edit_password_reset_path(token: user.password_reset_token) ].each do |path|
+      get path
+
+      fields = css_select("form input[type=hidden][name=passkeys_supported]")
+
+      assert_equal 1, fields.size, path
+      assert_empty fields.first["value"].to_s, path
+    end
+  end
+
+  test "a password change in a browser with passkey support offers a passkey next" do
+    login_as_user(password: "the old passphrase")
+
+    change_password(from: "the old passphrase", to: "a fresh long passphrase", passkeys_supported: "1")
+
+    assert_redirected_to passkey_nudge_path
+    assert_equal "Passwort geändert", flash[:notice]
+  end
+
+  test "a password change without passkey support goes straight to the calendar" do
+    login_as_user(password: "the old passphrase")
+
+    change_password(from: "the old passphrase", to: "a fresh long passphrase", passkeys_supported: "")
+
+    assert_redirected_to root_path
+  end
+
+  test "a password change of a user who already has a passkey goes straight to the calendar" do
+    user = login_as_user(password: "the old passphrase")
+    create(:passkey, user: user)
+
+    change_password(from: "the old passphrase", to: "a fresh long passphrase", passkeys_supported: "1")
+
+    assert_redirected_to root_path
+  end
+
+  test "completing a reset in a browser with passkey support offers a passkey to the logged in user" do
+    user = create(:user)
+
+    complete_reset(token: user.password_reset_token, password: "a fresh long passphrase", passkeys_supported: "1")
+
+    assert_redirected_to passkey_nudge_path
+    assert_equal "Passwort gesetzt.", flash[:notice]
+    follow_redirect!
+
+    assert_response :success
+  end
+
+  test "completing a reset of a user who already has a passkey goes straight to the calendar" do
+    user = create(:user)
+    create(:passkey, user: user)
+
+    complete_reset(token: user.password_reset_token, password: "a fresh long passphrase", passkeys_supported: "1")
+
+    assert_redirected_to root_path
+  end
+
+  test "completing a reset of the house login goes straight to the calendar" do
+    house = create(:user, role: :shared_account)
+
+    complete_reset(token: house.password_reset_token, password: "a fresh long passphrase", passkeys_supported: "1")
+
+    assert_redirected_to root_path
+  end
+
+  test "the passkey offer requires a login" do
+    get passkey_nudge_path
+
+    assert_redirected_to new_session_path
+  end
+
+  test "the house login gets no passkey offer" do
+    login_as_user(role: :shared_account)
+
+    get passkey_nudge_path
+
+    assert_access_denied
+  end
+
+  test "the passkey offer explains passkeys and lets the user skip to the calendar" do
+    login_as_user
+
+    get passkey_nudge_path
+
+    assert_response :success
+    assert_select "h1, h2, legend", text: "Passkey einrichten?"
+    assert_match "Noch einfacher und sicherer als ein Passwort: " \
+                 "Anmelden per Fingerabdruck, Gesichtserkennung oder Geräte-Code.", response.body
+    assert_match "Das Passwort bleibt gültig.", response.body
+    assert_select "a[href=?]", root_path, text: "Überspringen, direkt zum Kalender"
+  end
+
+  test "the passkey offer registers through a hidden button and then leads to the calendar" do
+    login_as_user
+
+    get passkey_nudge_path
+
+    assert_select "[hidden][data-controller=passkey-registration]" \
+                  "[data-passkey-registration-options-url-value=?][data-passkey-registration-url-value=?]" \
+                  "[data-passkey-registration-redirect-url-value=?]",
+                  new_passkey_registration_path, passkey_registration_path, root_path do
+      assert_select "button", text: "Passkey einrichten"
+    end
+  end
+
+  test "the login form carries an empty passkey support field for the browser to fill" do
+    get new_session_path
+
+    fields = css_select("form[action='#{session_path}'] input[type=hidden][name=passkeys_supported]")
+
+    assert_equal 1, fields.size
+    assert_empty fields.first["value"].to_s
+  end
+
+  test "a password login in a browser with passkey support offers a passkey and records it" do
+    user = create(:user, name: "Anna Muster")
+
+    log_in("Anna Muster", "correct horse battery", passkeys_supported: "1")
+
+    assert_redirected_to passkey_nudge_path
+    assert_nil flash[:notice]
+    assert_in_delta Time.current, user.reload.last_passkey_nudge_at, 1.second
+  end
+
+  test "a password login without passkey support goes straight to the calendar" do
+    user = create(:user, name: "Anna Muster")
+
+    log_in("Anna Muster", "correct horse battery", passkeys_supported: "")
+
+    assert_redirected_to root_path
+    assert_nil user.reload.last_passkey_nudge_at
+  end
+
+  test "a password login of a user who already has a passkey goes straight to the calendar" do
+    user = create(:user, name: "Anna Muster")
+    create(:passkey, user: user)
+
+    log_in("Anna Muster", "correct horse battery", passkeys_supported: "1")
+
+    assert_redirected_to root_path
+    assert_nil user.reload.last_passkey_nudge_at
+  end
+
+  test "the house login is never offered a passkey" do
+    house = create(:user, name: "Haus", role: :shared_account)
+
+    log_in("Haus", "correct horse battery", passkeys_supported: "1")
+
+    assert_redirected_to root_path
+    assert_nil house.reload.last_passkey_nudge_at
+  end
+
+  test "the passkey offer after a password login is shown at most every 60 days" do
+    create(:user, name: "Anna Muster", last_passkey_nudge_at: 59.days.ago)
+
+    log_in("Anna Muster", "correct horse battery", passkeys_supported: "1")
+
+    assert_redirected_to root_path
+
+    travel 1.day + 1.minute
+    log_in("Anna Muster", "correct horse battery", passkeys_supported: "1")
+
+    assert_redirected_to passkey_nudge_path
+  end
+
+  test "a legacy login in a browser with passkey support offers a passkey" do
+    user = create(:user, name: "Legacy")
+    user.update_columns(password_digest: nil, salt: "s", hashed_password: User.legacy_hash("old", "s"))
+
+    log_in("Legacy", "old", passkeys_supported: "1")
+
+    assert_redirected_to passkey_nudge_path
+  end
+
+  test "a failed login does not record the passkey offer" do
+    user = create(:user, name: "Anna Muster")
+
+    log_in("Anna Muster", "a wrong passphrase", passkeys_supported: "1")
+
+    assert_response :unprocessable_content
+    assert_nil user.reload.last_passkey_nudge_at
+  end
+
+  test "a login due for both offers a passkey first and leaves the password advice for the next login" do
+    user = create(:user, name: "Anna Muster")
+    give_weak_password(user, "abcdefg1")
+
+    log_in("Anna Muster", "abcdefg1", passkeys_supported: "1")
+
+    assert_redirected_to passkey_nudge_path
+    assert_nil user.reload.last_weak_pw_notice_at
+
+    log_in("Anna Muster", "abcdefg1", passkeys_supported: "1")
+
+    assert_redirected_to password_advice_path
+    assert_predicate user.reload.last_weak_pw_notice_at, :present?
+  end
+
+  test "a password change offers a passkey even shortly after the last offer and records it again" do
+    user = login_as_user(password: "the old passphrase")
+    user.update_columns(last_passkey_nudge_at: 1.day.ago)
+
+    change_password(from: "the old passphrase", to: "a fresh long passphrase", passkeys_supported: "1")
+
+    assert_redirected_to passkey_nudge_path
+    assert_in_delta Time.current, user.reload.last_passkey_nudge_at, 1.second
+  end
+
+  test "after a reset has offered a passkey the next password login goes straight to the calendar" do
+    user = create(:user, name: "Anna Muster")
+    complete_reset(token: user.password_reset_token, password: "a fresh long passphrase", passkeys_supported: "1")
+
+    assert_redirected_to passkey_nudge_path
+
+    delete session_path
+    log_in("Anna Muster", "a fresh long passphrase", passkeys_supported: "1")
+
+    assert_redirected_to root_path
+  end
+
+  test "a password change without the passkey offer leaves its record alone" do
+    user = login_as_user(password: "the old passphrase")
+
+    change_password(from: "the old passphrase", to: "a fresh long passphrase", passkeys_supported: "")
+
+    assert_nil user.reload.last_passkey_nudge_at
+  end
+
   private
+
+  def change_password(from:, to:, passkeys_supported:)
+    patch password_path, params: {
+      old_password: from, passkeys_supported: passkeys_supported,
+      user: { password: to, password_confirmation: to }
+    }
+  end
+
+  def reserve(user, start, finish)
+    create(:reservation, user: user, start: at(start), finish: at(finish))
+  end
+
+  def assert_appear_in_order(*texts)
+    positions = texts.map { |text| response.body.index(text) }
+
+    assert_not_includes positions, nil, "missing one of #{texts.inspect}"
+    assert_equal positions.sort, positions, "expected in this order: #{texts.inspect}"
+  end
+
+  def assert_hidden_link(href, text:)
+    assert_select "a[href=?][hidden], [hidden] a[href=?]", href, href, text: text
+  end
+
+  def new_device(origin: "http://www.example.com", authenticator: WebAuthn::FakeAuthenticator.new)
+    WebAuthn::FakeClient.new(origin, authenticator: authenticator, encoding: :base64url)
+  end
+
+  def save_passkey(device:, user:)
+    relying_party = WebAuthn::RelyingParty.new(id: "www.example.com", allowed_origins: [ "http://www.example.com" ])
+    challenge = relying_party.options_for_registration(user: { id: user.ensure_webauthn_id, name: user.name }).challenge
+    credential = relying_party.verify_registration(device.create(challenge: challenge, user_verified: true), challenge)
+    user.passkeys.create!(external_id: credential.id, public_key: credential.public_key,
+                          sign_count: credential.sign_count, nickname: "iPhone")
+  end
+
+  def request_login_challenge
+    get new_passkey_session_path, as: :json
+    response.parsed_body["challenge"]
+  end
+
+  def assertion(device:, user:, challenge: request_login_challenge, user_verified: true, **)
+    device.get(challenge: challenge, user_handle: Base64.urlsafe_decode64(user.webauthn_id),
+               user_verified: user_verified, **)
+  end
+
+  def log_in_with_passkey(assertion, ip: "127.0.0.1")
+    post passkey_session_path, params: { credential: assertion }, as: :json, env: { "REMOTE_ADDR" => ip }
+  end
+
+  def assert_passkey_login_rejected
+    assert_response :unprocessable_content
+    assert_equal({ "error" => "Die Anmeldung mit Passkey ist fehlgeschlagen." }, response.parsed_body)
+    assert_equal 0, Session.count
+  end
+
+  def request_registration_options
+    get new_passkey_registration_path, as: :json
+
+    assert_response :success
+    response.parsed_body
+  end
+
+  def browser_credential
+    { "id" => "from-the-browser", "type" => "public-key", "response" => {} }
+  end
+
+  def device_credential
+    new_device.create(challenge: request_registration_options["challenge"], user_verified: true)
+  end
+
+  def verified_credential(id: "new-credential", public_key: "raw cose key".b, sign_count: 0)
+    stub(id: id, public_key: Base64.urlsafe_encode64(public_key, padding: false), sign_count: sign_count)
+  end
+
+  def accept_registration(**)
+    WebAuthn::RelyingParty.any_instance.stubs(:verify_registration).returns(verified_credential(**))
+  end
+
+  def register_without_nickname(user_agent, external_id)
+    request_registration_options
+    accept_registration(id: external_id)
+    post passkey_registration_path, params: { credential: browser_credential },
+                                    headers: { "User-Agent" => user_agent }, as: :json
+
+    assert_response :created
+    Passkey.find_by!(external_id: external_id)
+  end
+
+  def assert_registration_rejected
+    assert_response :unprocessable_content
+    assert_equal({ "error" => "Der Passkey konnte nicht registriert werden." }, response.parsed_body)
+  end
 
   def log_in_locally(name, token)
     post local_login_path(name), params: { password: token }
@@ -901,7 +1979,7 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
 
   def restricted_and_basic_nav_links
     shown = css_select(".site-nav__menu a").map { |link| link.text.strip }
-    shown & [ "Reservationen", "Abrechnung", "Benutzer", "Passwort ändern", "Abmelden" ]
+    shown & [ "Reservationen", "Abrechnung", "Benutzer", "Passwort ändern", "Meine Daten", "Abmelden" ]
   end
 
   def assert_access_denied
@@ -913,8 +1991,9 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
     user.update_columns(password_digest: BCrypt::Password.create(password))
   end
 
-  def log_in(login, password, ip: "127.0.0.1")
-    post session_path, params: { name: login, password: password }, env: { "REMOTE_ADDR" => ip }
+  def log_in(login, password, ip: "127.0.0.1", passkeys_supported: "")
+    post session_path, params: { name: login, password: password, passkeys_supported: passkeys_supported },
+                       env: { "REMOTE_ADDR" => ip }
   end
 
   def fail_logins(user, count)
@@ -933,9 +2012,10 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
     ActionMailer::Base.deliveries.select { |mail| mail.to == [ "admin@example.com" ] }
   end
 
-  def complete_reset(token:, password:, confirmation: password)
+  def complete_reset(token:, password:, confirmation: password, passkeys_supported: "")
     patch password_reset_path, params: {
-      token: token, password_reset: { password: password, password_confirmation: confirmation }
+      token: token, passkeys_supported: passkeys_supported,
+      password_reset: { password: password, password_confirmation: confirmation }
     }
   end
 

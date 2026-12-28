@@ -7,7 +7,9 @@
       <th>Rolle</th>
       <th>E-Mail</th>
       <th>Telefon</th>
+      <% if current_user.owner? %>
       <th class="user-table__actions">Aktionen</th>
+      <% end %>
     </tr>
   </thead>
   <tbody>
@@ -17,6 +19,7 @@
         <td class="user-table__role"><%= user.role_label %></td>
         <td><%= mail_to user.email %></td>
         <td><%= user.telefon %></td>
+        <% if current_user.owner? %>
         <td class="user-table__actions-cell">
           <div class="user-actions">
             <%= link_to icon(:edit), edit_user_path(user), class: "icon-btn", title: "Bearbeiten", aria: { label: "#{user.name} bearbeiten" } %>
@@ -24,12 +27,14 @@
             <%= link_to icon(:reservations), { controller: "abrechnung", action: "benutzer", id: user }, class: "icon-btn", title: "Reservationen", aria: { label: "Reservationen von #{user.name}" } %>
           </div>
         </td>
+        <% end %>
       </tr>
     <% end %>
   </tbody>
 </table>
 
+<% if current_user.owner? %>
 <div class="user-table__footer">
   <%= link_to "Benutzer hinzufügen", new_user_path %>
-  <%= link_to "Mein Passwort ändern", edit_password_path %>
 </div>
+<% end %>

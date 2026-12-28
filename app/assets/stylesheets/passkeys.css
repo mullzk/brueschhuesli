@@ -1,0 +1,39 @@
+/* Passkeys module — the passkey list and its hints. */
+
+.passkey-list {
+  list-style: none;
+  max-width: 700px;
+  padding: 0;
+}
+
+.passkey-list__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.7rem 0.9rem;
+  margin-bottom: 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.passkey-list__form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.passkey-list__dates {
+  margin: 0 auto 0 0;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
+.passkey-message {
+  margin-top: 0.5rem;
+}
+
+.passkey-hint {
+  max-width: 60ch;
+  margin-top: 1rem;
+}

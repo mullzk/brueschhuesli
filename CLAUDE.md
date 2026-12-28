@@ -8,7 +8,7 @@ Brüschhüsli — Rails 8 reservation system for a family weekend cabin. Solo-ma
 
 ## Stack
 
-- Ruby 4.0.10 (`.tool-versions`, managed via mise; the deploy installs it on the servers)
+- Ruby 4.1.0 (`.tool-versions`, managed via mise; the deploy installs it on the servers)
 - Rails 8.x, Puma, MySQL via **trilogy**
 - Hotwire (turbo-rails + stimulus-rails) via **importmap-rails**, **Propshaft** asset pipeline, plain CSS (no Sass/jQuery/CoffeeScript)
 - Testing: Rails Minitest + FactoryBot + Capybara/Selenium
@@ -30,7 +30,7 @@ bundle exec annotaterb models     # refresh `# == Schema Information` headers
 
 DB sync between local and deployed instances:
 
-`rails db:pull[integration|production]` / `db:push[...]` — defined in `lib/tasks/db_sync.rake`, uses `mariadb-dump`/`mariadb` over SSH. Paths come from `DEPLOY_*_HOST/USER` env vars.
+`STAGE=integration|production bin/rails db:pull` / `db:push` — defined in `lib/tasks/db_sync.rake`, uses `mariadb-dump`/`mariadb` over SSH. Paths come from `DEPLOY_*_HOST/USER` env vars. The target's tables are truncated before the data-only import, so the target ends up an exact copy of the source's rows while keeping its own schema and `schema_migrations`. Both tasks abort before touching anything unless source and target have the same migration versions.
 
 Local env via `.env` (template in `.env.example`); `DATABASE_URL` is read in all environments.
 

@@ -15,9 +15,16 @@ Rails.application.routes.draw do
   post "locallogin/:name", to: "local_logins#create"
 
   resources :users, except: :show
+  resource :account, only: %i[show update] do
+    resources :reservations, only: :index, module: :accounts
+  end
+  resources :passkeys, only: %i[index update destroy]
   resource :password, only: %i[edit update]
   resource :password_reset, only: %i[new create edit update]
   resource :password_advice, only: :show
+  resource :passkey_registration, only: %i[new create]
+  resource :passkey_session, only: %i[new create]
+  resource :passkey_nudge, only: :show
   get "abrechnung/index"
   get "abrechnung/jahresstatistik"
   get "abrechnung/detailliste"

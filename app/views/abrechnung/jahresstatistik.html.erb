@@ -2,18 +2,22 @@
 <p>Abrechnungsperiode <%= @listed_year.beginning_of_year.strftime("%d.%m.%Y") %> - <%= @listed_year.end_of_year.strftime("%d.%m.%Y") %></p>
 
 <table class="nutzungen">
-  <tr align="left">
-    <th>Wer</th>
-    <th>#Reservation</th>
-    <th>Kosten</th>
-  </tr>
-  <% for line in @statement.lines -%>
+  <thead>
     <tr>
-      <td><%= link_to line.user.name, action: "benutzer", id: line.user, year: @listed_year.year %></td>
-      <td align="right"><%= line.reservation_count %></td>
-      <td align="right"><%= format("%i.-", line.fee) %></td>
+      <th>Wer</th>
+      <th>#Reservation</th>
+      <th>Kosten</th>
     </tr>
-  <% end -%>
+  </thead>
+  <tbody>
+    <% for line in @statement.lines -%>
+      <tr>
+        <td><%= link_to line.user.name, action: "benutzer", id: line.user, year: @listed_year.year %></td>
+        <td class="nutzungen__right"><%= line.reservation_count %></td>
+        <td class="nutzungen__right"><%= format("%i.-", line.fee) %></td>
+      </tr>
+    <% end -%>
+  </tbody>
 </table>
 <p style="text-align:right; font-size:xx-small;">
   <%= link_to "Excel", year: @listed_year.year, format: :xlsx %> -

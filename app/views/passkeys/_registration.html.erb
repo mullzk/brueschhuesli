@@ -1,0 +1,10 @@
+<%# locals: (label:, redirect_url: nil) -%>
+<%= tag.div hidden: true, data: {
+      controller: "passkey-registration",
+      passkey_registration_options_url_value: new_passkey_registration_path,
+      passkey_registration_url_value: passkey_registration_path,
+      passkey_registration_redirect_url_value: redirect_url
+    } do %>
+  <button type="button" data-passkey-registration-target="button" data-action="passkey-registration#register"><%= label %></button>
+  <p class="passkey-message" role="status" data-passkey-registration-target="message"></p>
+<% end %>

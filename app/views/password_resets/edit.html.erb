@@ -12,22 +12,19 @@
 
   <fieldset>
     <legend>Neues Passwort für <%= @user.name %></legend>
-    <%= form_with scope: :password_reset, url: password_reset_path, method: :patch do |form| %>
+    <%= form_with scope: :password_reset, url: password_reset_path, method: :patch, class: "form-grid" do |form| %>
       <%= hidden_field_tag :token, params[:token] %>
+      <%= hidden_field_tag :passkeys_supported, nil, data: { controller: "passkey-support-field" } %>
       <%# Lets password managers store the new password under the right account. %>
       <%= text_field_tag :username, @user.name, autocomplete: "username", readonly: true, hidden: true %>
-      <table class="reservation-detail">
-        <tr>
-          <td class="legend"><%= form.label :password, "Neues Passwort" %></td>
-          <td class="data"><%= form.password_field :password, size: 40, autocomplete: "new-password", required: true %></td>
-        </tr>
-        <tr>
-          <td class="legend"><%= form.label :password_confirmation, "Passwort bestätigen" %></td>
-          <td class="data"><%= form.password_field :password_confirmation, size: 40, autocomplete: "new-password", required: true %></td>
-        </tr>
-        <tr><td></td><td class="data"><%= render "shared/passphrase_hint" %></td></tr>
-      </table>
-      <%= form.submit "Passwort setzen" %>
+      <%= form.label :password, "Neues Passwort" %>
+      <%= form.password_field :password, autocomplete: "new-password", required: true %>
+      <%= form.label :password_confirmation, "Passwort bestätigen" %>
+      <%= form.password_field :password_confirmation, autocomplete: "new-password", required: true %>
+      <div class="form-grid__hint"><%= render "shared/passphrase_hint" %></div>
+      <div class="form-grid__actions">
+        <%= form.submit "Passwort setzen", class: "submit" %>
+      </div>
     <% end %>
   </fieldset>
 </div>

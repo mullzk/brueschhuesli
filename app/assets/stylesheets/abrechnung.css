@@ -1,0 +1,9 @@
+/* Abrechnung module — the billing report tables. */
+
+.nutzungen th {
+  text-align: left;
+}
+
+.nutzungen__right {
+  text-align: right;
+}

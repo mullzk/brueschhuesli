@@ -64,7 +64,7 @@ Layout/LineLength:
 # Length/complexity ceilings, tuned to this deliberately-shaped code rather
 # than rubocop's tight defaults: the controllers and the Reservation model
 # went through the earlier refactor phases and are idiomatic as they stand.
-# Test, migration and rake-DSL lengths are not a complexity signal here.
+# Test, migration, routes and rake-DSL lengths are not a complexity signal here.
 Metrics:
   Enabled: true
   Exclude:
@@ -78,6 +78,7 @@ Metrics/ClassLength:
   Max: 130
 Metrics/BlockLength:
   Exclude:
+    - "config/routes.rb"
     - "lib/tasks/**/*"
 Metrics/ModuleLength:
   Exclude:

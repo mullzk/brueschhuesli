@@ -109,6 +109,25 @@ class AbrechnungControllerTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, Reservation::KURZAUFENTHALT
   end
 
+  test "the report tables put their headers in a thead and use no align attributes" do
+    login_as_user
+
+    [ abrechnung_jahresstatistik_url, abrechnung_detailliste_url, abrechnung_benutzer_url(id: @user.id) ].each do |url|
+      get url
+
+      assert_select "table.nutzungen > thead > tr > th"
+      assert_select "table.nutzungen > tbody > tr > td"
+      assert_select "[align]", count: 0
+    end
+  end
+
+  test "the user report totals its reservations in the table footer" do
+    login_as_user
+    get abrechnung_benutzer_url(id: @user.id)
+
+    assert_select "table.nutzungen > tfoot > tr > td", text: "Total 1 Reservation"
+  end
+
   # Verifies the Date.current injection in extract_year: with no params and time
   # frozen, jahresstatistik defaults to the current year (shown in the filename).
   test "jahresstatistik without params uses the current year" do

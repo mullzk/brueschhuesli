@@ -1,0 +1,36 @@
+<h1>Passkeys</h1>
+
+<% if @passkey&.errors&.any? %>
+  <div id="error_explanation">
+    <h2>Der Passkey konnte nicht umbenannt werden:</h2>
+    <ul>
+      <% @passkey.errors.full_messages.each do |message| %>
+        <li><%= message %></li>
+      <% end %>
+    </ul>
+  </div>
+<% end %>
+
+<% if @passkeys.empty? %>
+  <p>Es ist noch kein Passkey gespeichert.</p>
+<% else %>
+  <ul class="passkey-list">
+    <% @passkeys.each do |passkey| %>
+      <li class="passkey-list__item">
+        <%= form_with model: passkey, class: "passkey-list__form" do |form| %>
+          <%= form.text_field :nickname, id: dom_id(passkey, :nickname), size: 25, maxlength: 255, required: true, aria: { label: "Name des Passkeys" } %>
+          <%= form.submit "Umbenennen" %>
+        <% end %>
+        <p class="passkey-list__dates">
+          Erstellt: <%= passkey.created_at.strftime("%d.%m.%Y") %><br>
+          Zuletzt verwendet: <%= passkey.last_used_at&.strftime("%d.%m.%Y") || "noch nie" %>
+        </p>
+        <%= link_to icon(:delete), passkey_path(passkey), class: "icon-btn icon-btn--danger", title: "Entfernen", aria: { label: "#{passkey.nickname} entfernen" }, data: { turbo_method: :delete, turbo_confirm: "Passkey „#{passkey.nickname}“ wirklich entfernen? Er bleibt auf dem Gerät bzw. im Schlüsselbund gespeichert und muss dort separat gelöscht werden." } %>
+      </li>
+    <% end %>
+  </ul>
+<% end %>
+
+<%= render "passkeys/registration", label: "Passkey hinzufügen" %>
+
+<p><%= link_to "Zurück zu „Meine Daten“", account_path %></p>

@@ -165,15 +165,31 @@ class RoleAuthorizationTest < ActionDispatch::IntegrationTest
 
   # --- User management: self-service for one's own account -------------------
 
-  test "a member may edit and update their own account" do
-    member = sign_in_as(:member)
-    get edit_user_path(member)
+  test "every personal account may view and update its own data" do
+    %i[owner member external].each do |role|
+      user = sign_in_as(role)
+      get account_path
 
-    assert_response :success
+      assert_response :success
 
-    patch user_path(member), params: { user: { telefon: "079" } }
+      patch account_path, params: { user: { telefon: "079" } }
 
-    assert_equal "079", member.reload.telefon
+      assert_equal "079", user.reload.telefon
+    end
+  end
+
+  test "non-owners cannot edit their own account through the user management" do
+    %i[member external shared_account].each do |role|
+      user = sign_in_as(role)
+      get edit_user_path(user)
+
+      assert_forbidden
+
+      patch user_path(user), params: { user: { telefon: "079" } }
+
+      assert_forbidden
+      assert_nil user.reload.telefon
+    end
   end
 
   test "a member cannot edit another user's account" do
