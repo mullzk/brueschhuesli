@@ -1,27 +1,34 @@
 <h1>Brüschhüsli-Nutzungen von <%= @user.name %></h1>
 <p>Reservationen in der Abrechnungsperiode <%= @listed_year.beginning_of_year.strftime("%d.%m.%Y") %> - <%= @listed_year.end_of_year.strftime("%d.%m.%Y") %></p>
 <table class="nutzungen summarized">
-  <tr align="left">
-    <th>Wann</th>
-    <th>Dauer</th>
-    <th>Tarif</th>
-    <th>Kosten</th>
-    <th>Kommentar</th>
-  </tr>
-  <% for reservation in @reservations -%>
+  <thead>
     <tr>
-      <td><%= reservation.start.strftime("%d.%m.%Y %H:%M") %> - <%= reservation.finish.strftime("%d.%m.%Y %H:%M") %></td>
-      <td align="right"><%= time_component_string_of(reservation.duration_rounded_to_hours) %></td>
-      <td align="right"><%= reservation.classified_type %><%= ", exklusiv" if reservation.is_exclusive? && [ Reservation::FERIENAUFENTHALT, Reservation::KURZAUFENTHALT ].include?(reservation.classified_type) %></td>
-      <td align="right"><%= reservation.billed_fee.to_i %>.-</td>
-      <td style="text-align:left; font-size:0.6em;"><%= h reservation.comment %></td>
+      <th>Wann</th>
+      <th>Dauer</th>
+      <th>Tarif</th>
+      <th>Kosten</th>
+      <th>Kommentar</th>
     </tr>
-  <% end -%>
-  <tr>
-    <td>Total <%= pluralize @reservations.size, "Reservation", "Reservationen" %></td>
-    <td align="right"><%= time_component_string_of(@reservations.inject(0) { |sum, res| sum + res.duration_rounded_to_hours }) %></td>
-    <td></td>
-    <td align="right"><%= @reservations.inject(0) { |sum, res| sum + res.billed_fee } %>.-</td>
+  </thead>
+  <tbody>
+    <% for reservation in @reservations -%>
+      <tr>
+        <td><%= reservation.start.strftime("%d.%m.%Y %H:%M") %> - <%= reservation.finish.strftime("%d.%m.%Y %H:%M") %></td>
+        <td class="nutzungen__right"><%= time_component_string_of(reservation.duration_rounded_to_hours) %></td>
+        <td class="nutzungen__right"><%= reservation.classified_type %><%= ", exklusiv" if reservation.is_exclusive? && [ Reservation::FERIENAUFENTHALT, Reservation::KURZAUFENTHALT ].include?(reservation.classified_type) %></td>
+        <td class="nutzungen__right"><%= reservation.billed_fee.to_i %>.-</td>
+        <td style="text-align:left; font-size:0.6em;"><%= h reservation.comment %></td>
+      </tr>
+    <% end -%>
+  </tbody>
+  <tfoot>
+    <tr>
+      <td>Total <%= pluralize @reservations.size, "Reservation", "Reservationen" %></td>
+      <td class="nutzungen__right"><%= time_component_string_of(@reservations.inject(0) { |sum, res| sum + res.duration_rounded_to_hours }) %></td>
+      <td></td>
+      <td class="nutzungen__right"><%= @reservations.inject(0) { |sum, res| sum + res.billed_fee } %>.-</td>
+    </tr>
+  </tfoot>
 </table>
 <p style="text-align:right; font-size:xx-small;">
   <%= link_to "Excel", id: @user, year: @listed_year.year, format: :xlsx %> -
