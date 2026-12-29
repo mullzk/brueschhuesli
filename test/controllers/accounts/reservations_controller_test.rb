@@ -9,7 +9,7 @@ module Accounts
 
       get account_reservations_path
 
-      assert_select "a.site-nav__link[href=?]", root_path, text: "Reservationen"
+      assert_select "a.site-nav__brand[href=?]", root_path, text: "Brüschhüsli"
       assert_select "a.site-nav__link[href=?]", abrechnung_jahresstatistik_path, text: "Abrechnung"
     end
 
