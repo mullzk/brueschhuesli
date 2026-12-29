@@ -28,6 +28,6 @@ FactoryBot.define do
     association :user, factory: :user
     start { DateTime.new(2019, 2, 1, 14, 0) }
     finish { DateTime.new(2019, 2, 1, 18, 0) }
-    type_of_reservation { Reservation::KURZAUFENTHALT }
+    type_of_reservation { Reservation::AUFENTHALT }
   end
 end

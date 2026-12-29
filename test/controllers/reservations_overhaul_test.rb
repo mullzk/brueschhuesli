@@ -41,7 +41,7 @@ class ReservationsOverhaulControllerTest < ActionDispatch::IntegrationTest
         user_id: user.id,
         start: "2026-07-01T14:00",
         finish: "2026-07-01T18:00",
-        type_of_reservation: Reservation::KURZAUFENTHALT,
+        type_of_reservation: Reservation::AUFENTHALT,
         is_exclusive: true,
         comment: ""
       } }

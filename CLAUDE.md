@@ -42,13 +42,12 @@ Local env via `.env` (template in `.env.example`); `DATABASE_URL` is read in all
 
 Two models: `Reservation` (cabin booking) and `User` (owner/co-owner/guest). All non-trivial logic lives in `app/models/reservation.rb`.
 
-- **`type_of_reservation` is overridden on read** (`reservation.rb:103`): the getter swaps `KURZAUFENTHALT` ↔ `FERIENAUFENTHALT` automatically based on `duration` (>48h cutoff). The DB value can disagree with what `.type_of_reservation` returns. When comparing or persisting, be deliberate about which you want — `self[:type_of_reservation]` reads the raw column.
-- **Billing constants & rules** (`billed_fee`, `paid_blocks`):
-  - Short/long stays: 15 CHF per 8-hour block.
-  - Big event (`GROSSANLASS`): flat 200.
-  - External use (`EXTERNE_NUTZUNG`): 100 CHF per day — and beware, `duration_in_days` returns *seconds* (commented in source). Don't "fix" this without auditing call sites.
-  - Co-owners (`user.miteigentuemer?`) get the first 6 blocks free on non-exclusive reservations.
-  - 7-day hard cap enforced as a validation.
+- **Reservation types**: only `Reservation::TYPES` can be saved. Old rows still carry the former types "Kurzaufenthalt" and "Ferienaufenthalt"; they are displayed as stored and billed like any stay, but editing such a reservation turns it into an `AUFENTHALT`.
+- **Billing rules** (`billed_fee`, constants in `app/services/reservation_billing.rb`). Fees are computed on every read, so rule and role changes apply retroactively:
+  - External use (`EXTERNE_NUTZUNG`): 75 CHF per night, at least one night. Only valid when the reservation's user is an owner, who is charged for it.
+  - Owners (`user.owner?`) pay nothing for all other types.
+  - Everyone else pays 15 CHF per started 8-hour block of the exact duration, big events (`GROSSANLASS`) included.
+- 7-day hard cap enforced as a validation.
 - **Overlap validation** (`is_timeslot_exclusive?`) hits `find_reservations_in_timeslot`, which uses raw `where("start <= ? AND finish > ?", ...)` string interpolation with `.to_formatted_s(:db)`. Don't pass user-controlled times here without going through the same formatting pipeline.
 - `Reservation.find_reservations_beginning_in_*` are used for billing periods — they intentionally exclude reservations that *span* into the period from earlier. This is load-bearing for the year-end report.
 
@@ -64,4 +63,4 @@ The app is German-locale. `config/initializers/date_german_additions.rb` monkey-
 
 ## Conventions
 
-- When touching domain rules in `Reservation`, keep the existing German constant strings (`KURZAUFENTHALT`, `FERIENAUFENTHALT`, `GROSSANLASS`, `EXTERNE_NUTZUNG`) — they're persisted in the DB as-is.
+- When touching domain rules in `Reservation`, keep the existing German constant strings (`AUFENTHALT`, `GROSSANLASS`, `EXTERNE_NUTZUNG`) — they're persisted in the DB as-is.

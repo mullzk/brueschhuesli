@@ -7,23 +7,20 @@ module ApplicationHelper
     content_tag(:svg, tag.use(href: "#icon-#{name}"), class: "icon", "aria-hidden": "true")
   end
 
-  def time_components_of(numeric)
-    (reminder, secs) = numeric.divmod(60)
-    (reminder, mins) = reminder.divmod(60)
-    (days, hours) = reminder.divmod(24)
+  def duration_tag(seconds)
+    days, hours = rounded_hours(seconds).divmod(24)
+    whole_hours = days.positive? ? format("%dd %02d", days, hours) : hours.to_i.to_s
+    decimals = hour_decimals(seconds)
+    tail = decimals.empty? ? "h" : ".#{decimals}h"
 
-    { seconds: secs, minutes: mins, hours: hours, days: days }
+    tag.span(safe_join([ whole_hours, tag.span(tail, class: "duration__tail") ]), class: "duration")
   end
 
-  def time_component_string_of(numeric)
-    comps = time_components_of(numeric)
-    days = comps[:days]
-    hours = comps[:hours]
+  def hour_decimals(seconds)
+    format("%.2f", rounded_hours(seconds)).split(".").last.sub(/0+\z/, "")
+  end
 
-    if days.positive?
-      format("%id %.2ih", days, hours)
-    else
-      format("%.ih", hours)
-    end
+  def rounded_hours(seconds)
+    seconds.fdiv(1.hour.to_i).round(2)
   end
 end

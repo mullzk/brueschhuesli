@@ -23,6 +23,7 @@ de:
       lacks_at_sign: muss ein @ enthalten
       present: muss leer sein
       required: muss ausgewählt werden
+      requires_owner: ist nur möglich, wenn die Reservation auf eine/n Miteigentümer/in läuft
       taken: ist bereits vergeben
       too_long: ist zu lang (mehr als %{count} Zeichen)
       too_short: ist zu kurz (weniger als %{count} Zeichen)

@@ -258,7 +258,7 @@ class RoleAuthorizationTest < ActionDispatch::IntegrationTest
       user_id: user.id,
       start: at("2019-03-01 14:00"),
       finish: at("2019-03-01 18:00"),
-      type_of_reservation: Reservation::KURZAUFENTHALT,
+      type_of_reservation: Reservation::AUFENTHALT,
       is_exclusive: true,
       comment: ""
     }.merge(overrides)

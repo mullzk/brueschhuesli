@@ -9,7 +9,7 @@ class ReservationControllerTest < ActionDispatch::IntegrationTest
       user_id: user.id,
       start: at("2019-03-01 14:00"),
       finish: at("2019-03-01 18:00"),
-      type_of_reservation: Reservation::KURZAUFENTHALT,
+      type_of_reservation: Reservation::AUFENTHALT,
       is_exclusive: true,
       comment: ""
     }.merge(overrides)
@@ -99,16 +99,6 @@ class ReservationControllerTest < ActionDispatch::IntegrationTest
     get edit_reservation_path(reservation)
 
     assert_response :success
-  end
-
-  test "edit preselects the classified type for a long stay stored as short" do
-    user = login_as_user
-    reservation = Reservation.create!(valid_params(user,
-                                                   start: at("2019-03-01 12:00"), finish: at("2019-03-04 12:00")))
-    get edit_reservation_path(reservation)
-
-    assert_select "select#reservation_type_of_reservation option[selected='selected']",
-                  text: Reservation::FERIENAUFENTHALT
   end
 
   test "update with valid params saves and redirects" do

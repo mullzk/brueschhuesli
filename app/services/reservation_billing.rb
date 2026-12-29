@@ -2,34 +2,20 @@
 
 class ReservationBilling
   RATE_PER_BLOCK = 15
-  FLAT_GROSSANLASS = 200
-  RATE_PER_DAY_EXTERN = 100
-  FREE_BLOCKS_OWNER = 6
+  RATE_PER_EXTERNAL_NIGHT = 75
+  MINIMUM_EXTERNAL_NIGHTS = 1
 
-  def initialize(type:, blocks:, days:, owner:, exclusive:)
-    @type = type
-    @blocks = blocks
-    @days = days
+  def initialize(external:, owner:, blocks:, nights:)
+    @external = external
     @owner = owner
-    @exclusive = exclusive
-  end
-
-  def paid_blocks
-    if @owner && !@exclusive
-      [ @blocks - FREE_BLOCKS_OWNER, 0 ].max
-    else
-      @blocks
-    end
+    @blocks = blocks
+    @nights = nights
   end
 
   def fee
-    case @type
-    when Reservation::KURZAUFENTHALT, Reservation::FERIENAUFENTHALT
-      paid_blocks * RATE_PER_BLOCK
-    when Reservation::GROSSANLASS
-      FLAT_GROSSANLASS
-    when Reservation::EXTERNE_NUTZUNG
-      @days * RATE_PER_DAY_EXTERN
-    end
+    return [ @nights, MINIMUM_EXTERNAL_NIGHTS ].max * RATE_PER_EXTERNAL_NIGHT if @external
+    return 0 if @owner
+
+    @blocks * RATE_PER_BLOCK
   end
 end

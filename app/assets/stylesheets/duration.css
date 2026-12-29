@@ -1,0 +1,12 @@
+/* Duration module — durations whose whole hours line up in a column. */
+
+.duration {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.duration__tail {
+  display: inline-block;
+  width: 2.3em;
+  text-align: left;
+}

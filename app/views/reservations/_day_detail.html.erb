@@ -14,7 +14,7 @@
       <% reservation = slot.reservation %>
       <div class="res-item <%= reservation.is_exclusive ? "res-item--exclusive" : "res-item--open" %>">
         <div class="res-item__who"><%= reservation.user.name %></div>
-        <div class="res-item__meta"><%= reservation_span(reservation) %> · <%= reservation.classified_type %> · <%= reservation.is_exclusive ? "exklusiv" : "offen" %></div>
+        <div class="res-item__meta"><%= reservation_span(reservation) %> · <%= reservation.type_of_reservation %> · <%= reservation.is_exclusive ? "exklusiv" : "offen" %></div>
         <% unless reservation.comment.blank? %>
           <div class="res-item__comment"><%= reservation.comment %></div>
         <% end %>

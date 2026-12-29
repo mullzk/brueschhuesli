@@ -35,7 +35,7 @@ class ReservationsController < ApplicationController
     @reservation = Reservation.new(
       **prefilled_period(day),
       user_id: Current.user.id,
-      type_of_reservation: Reservation::KURZAUFENTHALT,
+      type_of_reservation: Reservation::AUFENTHALT,
       is_exclusive: true
     )
   end
