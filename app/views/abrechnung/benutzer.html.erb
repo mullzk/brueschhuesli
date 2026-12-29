@@ -1,6 +1,6 @@
 <h1>Brüschhüsli-Nutzungen von <%= @user.name %></h1>
 <p>Reservationen in der Abrechnungsperiode <%= @listed_year.beginning_of_year.strftime("%d.%m.%Y") %> - <%= @listed_year.end_of_year.strftime("%d.%m.%Y") %></p>
-<table class="nutzungen summarized">
+<table class="nutzungen summarized stacked-table">
   <thead>
     <tr>
       <th>Wann</th>
@@ -13,20 +13,20 @@
   <tbody>
     <% for reservation in @reservations -%>
       <tr>
-        <td><%= reservation.start.strftime("%d.%m.%Y %H:%M") %> - <%= reservation.finish.strftime("%d.%m.%Y %H:%M") %></td>
-        <td class="nutzungen__right"><%= time_component_string_of(reservation.duration_rounded_to_hours) %></td>
-        <td class="nutzungen__right"><%= reservation.classified_type %><%= ", exklusiv" if reservation.is_exclusive? && [ Reservation::FERIENAUFENTHALT, Reservation::KURZAUFENTHALT ].include?(reservation.classified_type) %></td>
+        <td class="stacked-table__title"><%= reservation.start.strftime("%d.%m.%Y %H:%M") %> - <%= reservation.finish.strftime("%d.%m.%Y %H:%M") %></td>
+        <td class="nutzungen__right"><%= duration_tag(reservation.duration) %></td>
+        <td class="nutzungen__right stacked-table__fill"><%= reservation_type_label(reservation) %></td>
         <td class="nutzungen__right"><%= reservation.billed_fee.to_i %>.-</td>
-        <td style="text-align:left; font-size:0.6em;"><%= h reservation.comment %></td>
+        <td class="nutzungen__comment stacked-table__note"><%= reservation.comment %></td>
       </tr>
     <% end -%>
   </tbody>
   <tfoot>
     <tr>
-      <td>Total <%= pluralize @reservations.size, "Reservation", "Reservationen" %></td>
-      <td class="nutzungen__right"><%= time_component_string_of(@reservations.inject(0) { |sum, res| sum + res.duration_rounded_to_hours }) %></td>
+      <td class="stacked-table__title">Total <%= pluralize @reservations.size, "Reservation", "Reservationen" %></td>
+      <td class="nutzungen__right"><%= duration_tag(@reservations.sum(&:duration)) %></td>
       <td></td>
-      <td class="nutzungen__right"><%= @reservations.inject(0) { |sum, res| sum + res.billed_fee } %>.-</td>
+      <td class="nutzungen__right stacked-table__end"><%= @reservations.inject(0) { |sum, res| sum + res.billed_fee } %>.-</td>
     </tr>
   </tfoot>
 </table>

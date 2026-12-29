@@ -19,9 +19,14 @@ module ReservationsHelper
   end
 
   def reservation_type_label(reservation)
-    type = reservation.classified_type
-    private_stay = [ Reservation::KURZAUFENTHALT, Reservation::FERIENAUFENTHALT ].include?(type)
+    type = reservation.type_of_reservation
+    exclusivity_implied = [ Reservation::GROSSANLASS, Reservation::EXTERNE_NUTZUNG ].include?(type)
 
-    private_stay && reservation.is_exclusive? ? "#{type}, exklusiv" : type
+    reservation.is_exclusive? && !exclusivity_implied ? "#{type}, exklusiv" : type
+  end
+
+  def preselected_type(reservation, offered_types)
+    type = reservation.type_of_reservation
+    offered_types.include?(type) ? type : Reservation::AUFENTHALT
   end
 end

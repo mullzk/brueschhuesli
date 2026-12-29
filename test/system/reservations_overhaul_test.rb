@@ -149,7 +149,7 @@ class ReservationsOverhaulSystemTest < ApplicationSystemTestCase
 
   test "an external use shows as Extern in the calendar and names the user in the detail" do
     travel_to Time.zone.local(2026, 6, 1, 10) do
-      tenant = create(:user, name: "Mieterin")
+      tenant = create(:user, name: "Mieterin", role: :owner)
       create(:reservation, user: tenant, type_of_reservation: Reservation::EXTERNE_NUTZUNG,
                            start: Time.zone.local(2026, 6, 10, 10), finish: Time.zone.local(2026, 6, 11, 10),
                            comment: "Firmenanlass")

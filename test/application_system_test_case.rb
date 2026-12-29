@@ -53,4 +53,13 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     assert_selector ".calendar" # wait for the post-login redirect to land
     user
   end
+
+  def assert_no_horizontal_scrolling
+    assert evaluate_script("document.documentElement.scrollWidth <= document.documentElement.clientWidth"),
+           "page scrolls horizontally"
+  end
+
+  def stacked_cell_boxes
+    evaluate_script("[...document.querySelectorAll('.stacked-table tbody td')].map(cell => cell.getBoundingClientRect().toJSON())")
+  end
 end

@@ -1390,13 +1390,13 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
   test "the reservation overview shows period, type and comment but no costs" do
     user = login_as_user
     create(:reservation, user: user, start: at("2026-07-01 10:00"), finish: at("2026-07-04 10:00"),
-                         type_of_reservation: Reservation::FERIENAUFENTHALT, is_exclusive: true, comment: "Mit Grosseltern")
+                         type_of_reservation: Reservation::AUFENTHALT, is_exclusive: true, comment: "Mit Grosseltern")
 
     travel_to(at("2026-06-15 12:00")) { get account_reservations_path }
 
     assert_match "01.07.2026 10:00", response.body
     assert_match "04.07.2026 10:00", response.body
-    assert_match "Ferienaufenthalt, exklusiv", response.body
+    assert_match "Aufenthalt, exklusiv", response.body
     assert_match "Mit Grosseltern", response.body
     assert_no_match(/\d\.-/, response.body)
   end

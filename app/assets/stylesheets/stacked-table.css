@@ -1,0 +1,55 @@
+/* Stacked table module — on small screens each row becomes a few lines. */
+
+@media (max-width: 768px) {
+  .stacked-table,
+  .stacked-table tbody,
+  .stacked-table tfoot {
+    display: block;
+  }
+
+  .stacked-table thead {
+    display: none;
+  }
+
+  .stacked-table tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.15rem 0.6rem;
+    padding: 0.6rem 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .stacked-table td {
+    padding: 0;
+    border: none;
+  }
+
+  .stacked-table td:empty {
+    display: none;
+  }
+
+  .stacked-table__title,
+  .stacked-table__line,
+  .stacked-table__note {
+    flex-basis: 100%;
+  }
+
+  .stacked-table__title {
+    font-weight: 600;
+  }
+
+  .stacked-table__note {
+    font-size: inherit;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+
+  .stacked-table__fill {
+    flex: 1 1 0;
+    text-align: left;
+  }
+
+  .stacked-table__end {
+    margin-left: auto;
+  }
+}
