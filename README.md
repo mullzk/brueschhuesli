@@ -51,6 +51,11 @@ bundle exec cap production deploy
 
 Secrets live in `shared/config/env` on the server — never commit env values.
 
+Set `MAIL_MASKED_RECIPIENT` there to redirect every outgoing mail to that
+address; the original recipients are listed at the top of the mail. Without it,
+mails go to the real recipients. An invalid address aborts the boot.
+Development ignores the variable and always redirects to `smtp.from`.
+
 ## DB sync
 
 ```bash
