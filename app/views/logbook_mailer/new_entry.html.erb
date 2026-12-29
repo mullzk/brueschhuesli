@@ -1,0 +1,8 @@
+<p>Hallo <%= @recipient.name %></p>
+
+<p>Du bist als Nächstes im Brüschhüsli. Im Logbuch gibt es einen neuen Eintrag:</p>
+
+<p><strong><%= @entry.kind_label %></strong> von <%= @entry.author_name %>:<br>
+<%= @entry.text %></p>
+
+<p><%= link_to "Zum Logbuch", log_entries_url %></p>

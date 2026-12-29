@@ -24,7 +24,7 @@
 </table>
 <p style="text-align:right; font-size:xx-small;">
   <%= link_to "Excel", year: @listed_year.year, format: :xlsx %> -
-  Alle Daten gemäss DB-Stand vom <%= Date.current.strftime("%d.%m.%Y") %>
+  Alle Daten gemäss DB-Stand vom <%= SwissClock.today.strftime("%d.%m.%Y") %>
 </p>
 <hr>
 <%= link_to "Vorheriges Jahr", action: "detailliste", year: @listed_year.year - 1 %> -

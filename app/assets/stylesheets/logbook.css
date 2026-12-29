@@ -1,0 +1,319 @@
+/* Logbook module — sidebar beside the calendar, logbook page and entries. */
+
+:root {
+  --header-height: 3.5rem;
+}
+
+.calendar-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.4rem;
+}
+
+#reservationskalender {
+  scroll-margin-top: calc(var(--header-height) + 0.5rem);
+}
+
+.logbook {
+  scroll-margin-top: calc(var(--header-height) + 0.5rem);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
+.logbook[hidden] {
+  display: none;
+}
+
+.logbook__frame {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.logbook__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid var(--line);
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--tint);
+}
+
+.logbook__head h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.logbook__close {
+  border: none;
+  background: none;
+  padding: 0 0.4rem;
+  color: var(--muted);
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.logbook__body {
+  padding: 0.9rem 1rem;
+}
+
+.logbook__next {
+  margin-bottom: 0.85rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--line-2);
+  border-radius: 9px;
+  background: var(--tint-accent);
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+
+.logbook__to-calendar {
+  position: sticky;
+  bottom: 1rem;
+  display: block;
+  width: max-content;
+  margin: 0 auto 1rem;
+  padding: 0.45rem 1.1rem;
+  border-radius: 22px;
+  background: var(--nav-bg);
+  color: #fff;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+
+.logbook__to-calendar:hover {
+  color: #fff;
+}
+
+.logbook-opener {
+  display: none;
+  border: none;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.logbook-opener:hover {
+  background: var(--accent-d);
+}
+
+@media (min-width: 901px) {
+  .calendar-page:has(> .logbook:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) 350px;
+  }
+
+  .calendar-page__calendar {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .logbook {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+    position: sticky;
+    top: calc(var(--header-height) + 1rem);
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - var(--header-height) - 2rem);
+  }
+
+  .logbook__body {
+    overflow: auto;
+  }
+
+  .logbook__to-calendar {
+    display: none;
+  }
+
+  body:has(.logbook[hidden]) .logbook-opener--edge {
+    display: block;
+    position: fixed;
+    right: 0;
+    top: 50%;
+    z-index: 40;
+    transform: translateY(-50%);
+    padding: 0.8rem 0.5rem;
+    border-radius: 10px 0 0 10px;
+    writing-mode: vertical-rl;
+    box-shadow: -2px 2px 10px rgba(0, 0, 0, 0.18);
+  }
+}
+
+@media (min-width: 901px) and (max-width: 1290px) {
+  .calendar-page:has(> .logbook[hidden]) {
+    padding-right: 2rem;
+  }
+}
+
+@media (max-width: 900px) {
+  body:has(.logbook[hidden]) .logbook-opener--bar {
+    display: inline-block;
+    padding: 0.25rem 0.75rem;
+  }
+}
+
+.logbook-page {
+  display: block;
+  max-width: 700px;
+}
+
+.logbook-page__pagination {
+  display: flex;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
+.log-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0.4rem;
+  margin-bottom: 0.9rem;
+}
+
+.log-form > a {
+  align-self: center;
+}
+
+.log-form__text,
+.log-form__name {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.log-form--named .log-form__text,
+.log-form--edit .log-form__text,
+.log-form__errors {
+  flex-basis: 100%;
+}
+
+.log-form__submit {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.log-form__submit:hover {
+  background: var(--accent-d);
+}
+
+.log-form__errors {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: #b3261e;
+  font-size: 0.86rem;
+}
+
+.log-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.log-list__empty {
+  margin: 0;
+  color: var(--muted);
+}
+
+.log-entry {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--card);
+}
+
+.log-entry--info {
+  background: var(--tint);
+}
+
+.log-entry .log-form {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.log-entry__check {
+  display: block;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  padding: 0;
+  border: 2px solid var(--accent);
+  border-radius: 6px;
+  font-size: 0.8rem;
+  line-height: 1;
+}
+
+.log-entry__check--done {
+  background: var(--accent);
+  color: #fff;
+}
+
+.log-entry__check--done:hover {
+  background: var(--accent-d);
+}
+
+.log-entry__dot {
+  flex: none;
+  width: 22px;
+  color: var(--res-open);
+  text-align: center;
+}
+
+.log-entry__body {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.log-entry__text {
+  font-size: 0.9rem;
+}
+
+.log-entry--done .log-entry__text {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.log-entry__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.45rem;
+  margin-top: 0.18rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.log-entry__kind {
+  padding: 0.04rem 0.38rem;
+  border-radius: 5px;
+  background: var(--tint-2);
+  color: var(--accent-d);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.log-entry__actions {
+  display: flex;
+  flex: none;
+}
+
+.log-entry__actions button {
+  border: none;
+  background: none;
+  padding: 0;
+}

@@ -94,6 +94,7 @@ class LoginUserSystemSpecTest < ApplicationSystemTestCase
   test "a user adds a passkey from their account page" do
     authenticator = use_virtual_authenticator
     user = sign_in_as
+    click_on "Admin"
     click_on "Meine Daten"
     click_on "Passkeys verwalten"
     click_on "Passkey hinzufügen"

@@ -57,6 +57,10 @@ class Reservation < ApplicationRecord
     type_of_reservation == EXTERNE_NUTZUNG
   end
 
+  def visitor_name
+    external_use? ? "Extern (#{user.name})" : user.name
+  end
+
   def editable_by?(user)
     user.owner? || user_id == user.id
   end
@@ -74,6 +78,15 @@ class Reservation < ApplicationRecord
   scope :beginning_in, ->(range) { where(start: range) }
   scope :overlapping, ->(range) { where("start < ? AND finish > ?", range.end, range.begin).order(:start) }
   scope :for_user, ->(user) { where(user: user) }
+
+  def self.ongoing
+    now = SwissClock.now_as_stored_in_reservations
+    where("start <= ? AND finish > ?", now, now).order(:start).first
+  end
+
+  def self.next_visit
+    where("start > ?", SwissClock.now_as_stored_in_reservations).order(:start).first
+  end
 
   # Builds a range from two endpoints given in any order. A Date upper bound covers
   # its whole day by extending to the next midnight, which is excluded because it

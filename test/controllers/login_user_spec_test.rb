@@ -790,7 +790,8 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
 
     get root_path
 
-    assert_equal %w[Reservationen Abmelden], restricted_and_basic_nav_links
+    assert_equal %w[Abmelden], restricted_and_basic_nav_links
+    assert_select ".site-nav__dropdown button", text: "Admin", count: 0
   end
 
   test "the navigation hides the user list and the billing from externals" do
@@ -800,7 +801,7 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
 
     get root_path
 
-    assert_equal [ "Reservationen", "Meine Daten", "Abmelden" ], restricted_and_basic_nav_links
+    assert_equal [ "Meine Daten", "Abmelden" ], restricted_and_basic_nav_links
   end
 
   test "the navigation offers members everything" do
@@ -808,7 +809,7 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
 
     get root_path
 
-    assert_equal [ "Reservationen", "Abrechnung", "Benutzer", "Meine Daten", "Abmelden" ], restricted_and_basic_nav_links
+    assert_equal [ "Meine Daten", "Abrechnung", "Benutzer", "Abmelden" ], restricted_and_basic_nav_links
   end
 
   test "the local login page offers a login form for a house account" do
@@ -1979,7 +1980,7 @@ class LoginUserControllerSpecTest < ActionDispatch::IntegrationTest
 
   def restricted_and_basic_nav_links
     shown = css_select(".site-nav__menu a").map { |link| link.text.strip }
-    shown & [ "Reservationen", "Abrechnung", "Benutzer", "Passwort ändern", "Meine Daten", "Abmelden" ]
+    shown & [ "Abrechnung", "Benutzer", "Passwort ändern", "Meine Daten", "Abmelden" ]
   end
 
   def assert_access_denied

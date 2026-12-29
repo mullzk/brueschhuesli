@@ -5,7 +5,7 @@ require "application_system_test_case"
 class ReservationsTest < ApplicationSystemTestCase
   test "create a reservation from the calendar" do
     sign_in_as
-    day = Date.current.beginning_of_month + 14
+    day = SwissClock.today.beginning_of_month + 14
     find(".calendar__cell--free[href$='new?date=#{day.iso8601}']").click
 
     click_button "Speichern"

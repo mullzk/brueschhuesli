@@ -7,6 +7,10 @@ module ApplicationHelper
     content_tag(:svg, tag.use(href: "#icon-#{name}"), class: "icon", "aria-hidden": "true")
   end
 
+  def swiss_date(time)
+    time.in_time_zone(SwissClock::ZONE).strftime("%d.%m.%Y")
+  end
+
   def duration_tag(seconds)
     days, hours = rounded_hours(seconds).divmod(24)
     whole_hours = days.positive? ? format("%dd %02d", days, hours) : hours.to_i.to_s

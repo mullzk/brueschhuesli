@@ -45,7 +45,7 @@ class AbrechnungController < ApplicationController
     elsif params[:year]
       Date.new(params[:year].to_i)
     else
-      Date.current
+      SwissClock.today
     end
   end
 end

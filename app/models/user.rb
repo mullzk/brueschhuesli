@@ -52,6 +52,7 @@ class User < ApplicationRecord
   has_many :reservations, dependent: :restrict_with_error
   has_many :sessions, dependent: :destroy
   has_many :passkeys, dependent: :destroy
+  has_many :log_entries, dependent: :nullify
   has_many :dependents, class_name: "User", foreign_key: :responsible_user_id,
                         inverse_of: :responsible_user, dependent: :restrict_with_error
   belongs_to :responsible_user, class_name: "User", optional: true
@@ -86,6 +87,10 @@ class User < ApplicationRecord
 
   def role_label
     ROLE_LABELS.fetch(role)
+  end
+
+  def logbook_name
+    shared_account? ? Reservation.ongoing&.visitor_name : name
   end
 
   def may_reserve?

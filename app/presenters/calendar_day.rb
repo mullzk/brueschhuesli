@@ -22,6 +22,6 @@ class CalendarDay
   end
 
   def today?
-    date == Date.current
+    date == SwissClock.today
   end
 end

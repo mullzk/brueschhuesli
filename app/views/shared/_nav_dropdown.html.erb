@@ -1,0 +1,11 @@
+<% if links.any? %>
+  <li class="site-nav__dropdown" data-controller="navbar-toggle">
+    <button class="site-nav__link site-nav__dropdown-button" type="button" aria-expanded="false" data-navbar-toggle-target="button" data-action="navbar-toggle#toggle"><%= label %></button>
+    <span class="site-nav__dropdown-heading"><%= label %></span>
+    <ul class="site-nav__submenu" aria-label="<%= label %>" data-navbar-toggle-target="menu">
+      <% links.each do |text, path| %>
+        <li><%= link_to text, path, class: "site-nav__link" %></li>
+      <% end %>
+    </ul>
+  </li>
+<% end %>

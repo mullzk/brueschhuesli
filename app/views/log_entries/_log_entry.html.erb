@@ -1,0 +1,27 @@
+<li class="<%= class_names("log-entry", "log-entry--#{entry.kind}", "log-entry--done": entry.done?) %>">
+  <% if entry.done? %>
+    <%= button_to "✓", log_entry_completion_path(entry), method: :delete, class: "log-entry__check log-entry__check--done", title: "Häkchen zurücknehmen", aria: { label: "Häkchen zurücknehmen" } %>
+  <% elsif entry.action? %>
+    <%= button_to "", log_entry_completion_path(entry), class: "log-entry__check", title: "Abhaken", aria: { label: "Abhaken" } %>
+  <% else %>
+    <span class="log-entry__dot" aria-hidden="true">●</span>
+  <% end %>
+  <div class="log-entry__body">
+    <div class="log-entry__text"><%= entry.text %></div>
+    <div class="log-entry__meta">
+      <span class="log-entry__kind"><%= entry.kind_label %></span>
+      <span><%= entry.author_name %> · <%= swiss_date(entry.created_at) %></span>
+      <% if entry.done? %>
+        <span>erledigt: <%= entry.done_by_name %> · <%= swiss_date(entry.done_at) %></span>
+      <% end %>
+    </div>
+  </div>
+  <% if editable %>
+    <div class="log-entry__actions">
+      <%= link_to icon(:edit), edit_log_entry_path(entry), class: "icon-btn", title: "Bearbeiten", aria: { label: "Bearbeiten" } %>
+      <%= button_to log_entry_path(entry), method: :delete, class: "icon-btn icon-btn--danger", title: "Löschen", aria: { label: "Löschen" }, form: { data: { turbo_confirm: "Diesen Eintrag endgültig löschen?" } } do %>
+        <%= icon(:delete) %>
+      <% end %>
+    </div>
+  <% end %>
+</li>
