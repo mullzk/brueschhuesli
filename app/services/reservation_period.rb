@@ -10,19 +10,15 @@ class ReservationPeriod
     @finish - @start
   end
 
-  def duration_in_days
-    # Billed per calendar day touched. A reservation ending exactly at midnight
-    # does not count the following day (it only touches that day's first instant).
+  def nights
+    # A reservation ending exactly at midnight does not count that change of date
+    # (it only touches the following day's first instant).
     last_day = @finish == @finish.beginning_of_day ? @finish.to_date - 1 : @finish.to_date
-    (last_day - @start.to_date).to_i + 1
-  end
-
-  def duration_rounded_to_hours
-    floor_to_hour(@finish) - floor_to_hour(@start)
+    (last_day - @start.to_date).to_i
   end
 
   def duration_in_8_hour_blocks
-    (duration_rounded_to_hours / 8.hours.to_i).ceil
+    (duration / 8.hours.to_i).ceil
   end
 
   def to_s
@@ -34,9 +30,5 @@ class ReservationPeriod
 
   def same_day?
     @start.to_date == @finish.to_date
-  end
-
-  def floor_to_hour(time)
-    DateTime.new(time.year, time.month, time.day, time.hour, 0).in_time_zone
   end
 end

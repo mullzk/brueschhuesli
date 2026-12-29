@@ -141,6 +141,10 @@ div.reservation div.actions {
   font-size: 0.86rem;
 }
 
+.reservation-table .reservation-table__duration {
+  text-align: right;
+}
+
 .reservationform .type-row {
   display: flex;
   gap: 0.6rem;

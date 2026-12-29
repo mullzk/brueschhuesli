@@ -17,12 +17,13 @@ html {
   --accent-d: #174c8a;
   --res-exclusive: #1b3a66;
   --res-exclusive-d: #12294a;
-  --res-open: #3c80cc;
+  --res-open: #3573ca;
+  --cell-hover: rgba(53, 115, 202, 0.5);
   --ink: #1b2838;
   --muted: #5b6e85;
   --line: #dbe4ee;
   --line-2: #c5d3e3;
-  --paper: #ffffff;
+  --paper: #f9fbfd;
   --card: #ffffff;
   --tint: #f2f6fb;
   --tint-2: #e8eff8;

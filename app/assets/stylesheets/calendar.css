@@ -85,12 +85,11 @@ a.calendar__cell:hover {
 }
 
 .calendar__cell--occupied {
-  background: var(--tint);
-}
-
-.calendar__cell--free:hover,
-.calendar__cell--occupied:hover {
-  background: var(--tint);
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 6px,
+    var(--line) 6px 8px
+  );
 }
 
 .calendar__cell--out {
@@ -98,7 +97,7 @@ a.calendar__cell:hover {
 }
 
 .calendar__cell--today {
-  background: var(--today);
+  background-color: var(--today);
 }
 
 .calendar__num {
@@ -113,6 +112,16 @@ a.calendar__cell:hover {
 .calendar__cell--today .calendar__num {
   color: var(--res-exclusive-d);
   font-weight: 700;
+}
+
+@media (hover: hover) {
+  a.calendar__cell:hover:not(.calendar__cell--selecting) {
+    background: var(--cell-hover);
+  }
+
+  a.calendar__cell:hover:not(.calendar__cell--selecting) .calendar__num {
+    color: #fff;
+  }
 }
 
 .calendar__bars {
@@ -143,6 +152,7 @@ a.calendar__cell:hover {
   font-size: 0.78rem;
   line-height: 1.1;
   overflow: hidden;
+  box-shadow: 0 0 0 1px var(--card);
 }
 
 .calendar__bar--exclusive {

@@ -27,32 +27,26 @@ class Reservation < ApplicationRecord
   extend Forwardable
   include ReservationOverview
 
-  KURZAUFENTHALT = "Kurzaufenthalt"
-  FERIENAUFENTHALT = "Ferienaufenthalt"
+  AUFENTHALT = "Aufenthalt"
   GROSSANLASS = "Grossanlass"
   EXTERNE_NUTZUNG = "Nutzung durch Dritte"
-  TYPES = [ KURZAUFENTHALT, FERIENAUFENTHALT, GROSSANLASS, EXTERNE_NUTZUNG ].freeze
-
-  LONG_STAY_THRESHOLD = 48.hours
+  TYPES = [ AUFENTHALT, GROSSANLASS, EXTERNE_NUTZUNG ].freeze
 
   belongs_to :user
   validates :start, :finish, :type_of_reservation, presence: true
   validates :type_of_reservation, inclusion: { in: TYPES }, allow_blank: true
+  validate :external_use_must_be_reserved_for_owner
   validate :timeslot_must_not_overlap, :finish_must_be_after_start, :duration_must_not_exceed_a_week,
            if: :period_given?
 
-  def self.reservation_types
-    TYPES.sort
+  def self.types_offered_to(user)
+    user.owner? ? TYPES : TYPES - [ EXTERNE_NUTZUNG ]
   end
 
-  def_delegators :period, :duration, :duration_in_days, :duration_rounded_to_hours, :duration_in_8_hour_blocks
+  def_delegators :period, :duration, :duration_in_8_hour_blocks, :nights
 
   def period
     ReservationPeriod.new(start: start, finish: finish)
-  end
-
-  def paid_blocks
-    billing.paid_blocks
   end
 
   def billed_fee
@@ -60,7 +54,7 @@ class Reservation < ApplicationRecord
   end
 
   def external_use?
-    self[:type_of_reservation] == EXTERNE_NUTZUNG
+    type_of_reservation == EXTERNE_NUTZUNG
   end
 
   def editable_by?(user)
@@ -69,39 +63,26 @@ class Reservation < ApplicationRecord
 
   def billing
     ReservationBilling.new(
-      type: classified_type,
-      blocks: duration_in_8_hour_blocks,
-      days: duration_in_days,
+      external: external_use?,
       owner: user.owner?,
-      exclusive: is_exclusive?
+      blocks: duration_in_8_hour_blocks,
+      nights: nights
     )
   end
   private :billing
-
-  def classified_type
-    saved = self[:type_of_reservation]
-    return saved unless period_given?
-
-    if saved == KURZAUFENTHALT && duration > LONG_STAY_THRESHOLD
-      FERIENAUFENTHALT
-    elsif saved == FERIENAUFENTHALT && duration < LONG_STAY_THRESHOLD
-      KURZAUFENTHALT
-    else
-      saved
-    end
-  end
 
   scope :beginning_in, ->(range) { where(start: range) }
   scope :overlapping, ->(range) { where("start < ? AND finish > ?", range.end, range.begin).order(:start) }
   scope :for_user, ->(user) { where(user: user) }
 
-  # Builds an inclusive range from two endpoints given in any order. A Date upper
-  # bound covers its whole day by extending to the next midnight; a DateTime is
-  # already a precise instant. Active Record casts the bounds to the column type.
+  # Builds a range from two endpoints given in any order. A Date upper bound covers
+  # its whole day by extending to the next midnight, which is excluded because it
+  # already belongs to the following day; a DateTime is already a precise instant.
+  # Active Record casts the bounds to the column type.
   def self.day_aware_range(time_a, time_b)
     lower, upper = [ time_a, time_b ].minmax
     upper += 1.day unless upper.respond_to?(:hour)
-    lower..upper
+    lower...upper
   end
   private_class_method :day_aware_range
 
@@ -172,6 +153,12 @@ class Reservation < ApplicationRecord
 
   def period_given?
     start.present? && finish.present?
+  end
+
+  def external_use_must_be_reserved_for_owner
+    return if user.nil? || user.owner?
+
+    errors.add(:type_of_reservation, :requires_owner) if external_use?
   end
 
   def timeslot_must_not_overlap

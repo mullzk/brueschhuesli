@@ -62,9 +62,10 @@ class ReservationTest < ActiveSupport::TestCase
     assert_predicate reservation.errors[:type_of_reservation], :present?
   end
 
-  test "every known type is valid" do
+  test "every known type is valid for an owner" do
+    owner = create(:user, role: :owner)
     Reservation::TYPES.each do |type|
-      reservation = build(:reservation, user: @user, type_of_reservation: type)
+      reservation = build(:reservation, user: owner, type_of_reservation: type)
 
       assert_predicate reservation, :valid?, "expected #{type} to be valid"
     end
@@ -156,26 +157,6 @@ class ReservationTest < ActiveSupport::TestCase
     assert_predicate build(:reservation, user: @user, start: at("2010-06-01 12:00"), finish: at("2010-06-08 11:00")), :valid?
     assert_predicate build(:reservation, user: @user, start: at("2010-06-01 12:00"), finish: at("2010-06-08 12:00")), :valid?
     assert_not build(:reservation, user: @user, start: at("2010-06-01 12:00"), finish: at("2010-06-08 13:00")).valid?
-  end
-
-  test "classified_type swaps the stored type around the 48-hour threshold" do
-    classify = lambda do |start, finish, stored|
-      Reservation.new(start: at(start), finish: at(finish), type_of_reservation: stored).classified_type
-    end
-
-    assert_equal Reservation::FERIENAUFENTHALT, classify.call("2010-06-01 12:00", "2010-06-08 11:00", Reservation::KURZAUFENTHALT)
-    assert_equal Reservation::KURZAUFENTHALT,   classify.call("2010-06-01 12:00", "2010-06-03 12:00", Reservation::KURZAUFENTHALT)
-    assert_equal Reservation::FERIENAUFENTHALT, classify.call("2010-06-01 12:00", "2010-06-03 13:00", Reservation::KURZAUFENTHALT)
-    assert_equal Reservation::KURZAUFENTHALT,   classify.call("2010-06-01 12:00", "2010-06-02 11:00", Reservation::FERIENAUFENTHALT)
-    assert_equal Reservation::FERIENAUFENTHALT, classify.call("2010-06-01 12:00", "2010-06-03 12:00", Reservation::FERIENAUFENTHALT)
-    assert_equal Reservation::KURZAUFENTHALT,   classify.call("2010-06-01 12:00", "2010-06-03 11:00", Reservation::FERIENAUFENTHALT)
-  end
-
-  test "classified_type can diverge from the stored column" do
-    r = Reservation.new(start: at("2010-06-01 12:00"), finish: at("2010-06-08 11:00"), type_of_reservation: Reservation::KURZAUFENTHALT)
-
-    assert_equal Reservation::KURZAUFENTHALT, r.type_of_reservation
-    assert_equal Reservation::FERIENAUFENTHALT, r.classified_type
   end
 
   test "find_reservations_in_timeslot orders results by start" do
@@ -298,35 +279,31 @@ class ReservationTest < ActiveSupport::TestCase
   test "duration of a one-hour stay" do
     r = Reservation.new(start: at("2010-06-01 14:00"), finish: at("2010-06-01 15:00"))
 
-    assert_equal 1, r.duration_in_days
-    assert_equal 1.hour, r.duration_rounded_to_hours
+    assert_equal 0, r.nights
+    assert_equal 1.hour, r.duration
     assert_equal 1, r.duration_in_8_hour_blocks
   end
 
   test "duration of an overnight stay spanning two days" do
     r = Reservation.new(start: at("2010-06-01 16:00"), finish: at("2010-06-02 15:00"))
 
-    assert_equal 2, r.duration_in_days
-    assert_equal 23.hours, r.duration_rounded_to_hours
+    assert_equal 1, r.nights
+    assert_equal 23.hours, r.duration
     assert_equal 3, r.duration_in_8_hour_blocks
   end
 
-  # Rounding to hours drops the final second, so a full day reads as 23 hours.
-  test "duration of a stay until the end of the day" do
-    r = Reservation.new(start: at("2010-06-01 00:00"), finish: at("2010-06-01").end_of_day)
-
-    assert_equal 1, r.duration_in_days
-    assert_equal 23.hours, r.duration_rounded_to_hours
-    assert_equal 3, r.duration_in_8_hour_blocks
-  end
-
-  # A finish exactly at midnight does not count the following day.
   test "duration of a stay until midnight" do
     r = Reservation.new(start: at("2010-06-01 00:00"), finish: at("2010-06-01 24:00"))
 
-    assert_equal 1, r.duration_in_days
-    assert_equal 24.hours, r.duration_rounded_to_hours
+    assert_equal 0, r.nights
+    assert_equal 24.hours, r.duration
     assert_equal 3, r.duration_in_8_hour_blocks
+  end
+
+  test "a minute beyond eight hours starts another block" do
+    r = Reservation.new(start: at("2010-06-01 08:00"), finish: at("2010-06-01 16:01"))
+
+    assert_equal 2, r.duration_in_8_hour_blocks
   end
 
   test "editable_by? lets an owner edit any reservation" do
@@ -344,60 +321,6 @@ class ReservationTest < ActiveSupport::TestCase
 
     assert own.editable_by?(member)
     assert_not foreign.editable_by?(member)
-  end
-
-  test "paid_blocks gives co-owners six free blocks on non-exclusive stays" do
-    stefan = create(:user, name: "Stefan")
-    ruth   = create(:user, name: "Ruth", role: :owner)
-    seven_block_stay = lambda do |user, exclusive|
-      Reservation.new(start: at("2010-06-01 14:00"), finish: at("2010-06-03 15:00"),
-                      type_of_reservation: Reservation::KURZAUFENTHALT, user: user, is_exclusive: exclusive)
-    end
-
-    assert_equal 7, seven_block_stay.call(stefan, false).duration_in_8_hour_blocks
-    assert_equal 7, seven_block_stay.call(stefan, false).paid_blocks  # not a co-owner
-    assert_equal 1, seven_block_stay.call(ruth, false).paid_blocks    # co-owner, 7 - 6 free
-    assert_equal 7, seven_block_stay.call(ruth, true).paid_blocks     # exclusive: no free blocks
-  end
-
-  test "billed_fee depends on the reservation type" do
-    stefan = create(:user, name: "Stefan")
-    ruth   = create(:user, name: "Ruth", role: :owner)
-
-    r = Reservation.new(start: at("2010-06-01 14:00"), finish: at("2010-06-03 14:00"),
-                        type_of_reservation: Reservation::KURZAUFENTHALT, user: ruth, is_exclusive: false)
-
-    assert_equal 6, r.duration_in_8_hour_blocks
-
-    assert_equal 0, r.billed_fee # co-owner, non-exclusive: all 6 blocks free
-    r.is_exclusive = true
-
-    assert_equal 6 * 15, r.billed_fee
-    r.user = stefan
-
-    assert_equal 6 * 15, r.billed_fee
-    r.type_of_reservation = Reservation::FERIENAUFENTHALT
-
-    assert_equal 6 * 15, r.billed_fee
-    r.type_of_reservation = Reservation::GROSSANLASS
-
-    assert_equal 200, r.billed_fee # flat fee regardless of duration
-    r.type_of_reservation = Reservation::EXTERNE_NUTZUNG
-
-    assert_equal 3 * 100, r.billed_fee # three calendar days
-  end
-
-  # EXTERNE_NUTZUNG is billed per calendar day touched: a stay spanning three
-  # calendar dates bills 3 x 100 CHF. A finish exactly at midnight does not
-  # count the following day.
-  test "EXTERNE_NUTZUNG bills per calendar day" do
-    r = Reservation.new(
-      start: at("2010-06-01 14:00"), finish: at("2010-06-03 14:00"),
-      user: @user, is_exclusive: true, type_of_reservation: Reservation::EXTERNE_NUTZUNG
-    )
-
-    assert_equal 3, r.duration_in_days
-    assert_equal 300, r.billed_fee
   end
 
   # Guards a Rails 8 regression: Date#to_s(:db) was removed, so reversed Date

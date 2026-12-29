@@ -6,6 +6,8 @@ bold = wb.styles.add_style(b: true)
 smaller = wb.styles.add_style(sz: 9)
 int = wb.styles.add_style(num_fmt: 1)
 datetime = wb.styles.add_style(format_code: "DD.MM.YYYY HH:MM")
+hours = Hash.new { |styles, format_code| styles[format_code] = wb.styles.add_style(format_code: format_code) }
+bold_hours = wb.styles.add_style(b: true, format_code: excel_hours_format(@reservations.sum(&:duration)))
 
 wb.add_worksheet(name: @listed_year.year.to_s) do |sheet|
   sheet.add_row [ "Brüschhüsli-Nutzungen für #{@user.name} im #{@listed_year.year}" ], style: title
@@ -13,15 +15,16 @@ wb.add_worksheet(name: @listed_year.year.to_s) do |sheet|
   sheet.add_row [ "Beginn", "Ende", "Dauer (h)", "Typ", "Excl?", "Kosten", "", "Kommentar" ], style: bold
 
   @reservations.each do |reservation|
+    duration_style = hours[excel_hours_format(reservation.duration)]
     sheet.add_row [ reservation.start.to_time,
                     reservation.finish.to_time,
-                    reservation.duration_rounded_to_hours / (60 * 60),
-                    reservation.classified_type,
+                    reservation.duration / 1.hour.to_i,
+                    reservation.type_of_reservation,
                     reservation.is_exclusive ? "Excl." : "Offen",
                     reservation.billed_fee,
                     "",
                     reservation.comment ],
-                  style: [ datetime, datetime, int, nil, nil, int, nil, nil ],
+                  style: [ datetime, datetime, duration_style, nil, nil, int, nil, nil ],
                   types: [ :time, :time, nil, nil, nil, nil, nil, nil ]
   end
 
@@ -29,7 +32,8 @@ wb.add_worksheet(name: @listed_year.year.to_s) do |sheet|
   last_data_row = first_data_row + @reservations.size - 1
   sheet.add_row [ "Total", "",
                   "=SUM(C#{first_data_row}:C#{last_data_row})", "", "",
-                  "=SUM(F#{first_data_row}:F#{last_data_row})" ], style: bold, escape_formulas: false
+                  "=SUM(F#{first_data_row}:F#{last_data_row})" ],
+                style: [ bold, bold, bold_hours, bold, bold, bold ], escape_formulas: false
   sheet.add_row [], style: bold
   sheet.add_row [ "Stand #{Time.zone.today.strftime('%d.%m.%Y')}" ], style: smaller
 end

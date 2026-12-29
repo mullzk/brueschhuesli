@@ -1,4 +1,4 @@
-<table class="reservation-table">
+<table class="reservation-table stacked-table">
   <thead>
     <tr>
       <th>Wann</th>
@@ -10,10 +10,10 @@
   <tbody>
     <% reservations.each do |reservation| %>
       <tr>
-        <td><%= reservation.start.strftime("%d.%m.%Y %H:%M") %> – <%= reservation.finish.strftime("%d.%m.%Y %H:%M") %></td>
-        <td><%= time_component_string_of(reservation.duration_rounded_to_hours) %></td>
-        <td><%= reservation_type_label(reservation) %></td>
-        <td><%= reservation.comment %></td>
+        <td class="stacked-table__title"><%= reservation.start.strftime("%d.%m.%Y %H:%M") %> – <%= reservation.finish.strftime("%d.%m.%Y %H:%M") %></td>
+        <td class="reservation-table__duration"><%= duration_tag(reservation.duration) %></td>
+        <td class="stacked-table__fill"><%= reservation_type_label(reservation) %></td>
+        <td class="stacked-table__note"><%= reservation.comment %></td>
       </tr>
     <% end %>
   </tbody>

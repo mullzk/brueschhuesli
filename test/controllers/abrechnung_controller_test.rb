@@ -5,7 +5,7 @@ require "test_helper"
 class AbrechnungControllerTest < ActionDispatch::IntegrationTest
   def setup
     @user = FactoryBot.create(:user, name: "User", email: "test@mail.com")
-    @reservation = FactoryBot.create(:reservation, user: @user, start: (DateTime.now - 3.days), finish: DateTime.now, type_of_reservation: Reservation::KURZAUFENTHALT)
+    @reservation = FactoryBot.create(:reservation, user: @user, start: (DateTime.now - 3.days), finish: DateTime.now)
   end
 
   def worksheet_xml(xlsx_body)
@@ -89,24 +89,6 @@ class AbrechnungControllerTest < ActionDispatch::IntegrationTest
     get "/abrechnung/jahresstatistik.xlsx?year=#{@reservation.start.year}"
 
     assert_includes worksheet_xml(response.body), "<f>SUM("
-  end
-
-  test "detailliste shows the classified type, not the stored column" do
-    login_as_user
-    get abrechnung_detailliste_url
-
-    assert_response :success
-    assert_select "td", text: Reservation::FERIENAUFENTHALT
-    assert_not_includes response.body, Reservation::KURZAUFENTHALT
-  end
-
-  test "benutzer report shows the classified type, not the stored column" do
-    login_as_user
-    get abrechnung_benutzer_url(id: @user.id)
-
-    assert_response :success
-    assert_select "td", text: Reservation::FERIENAUFENTHALT
-    assert_not_includes response.body, Reservation::KURZAUFENTHALT
   end
 
   test "the report tables put their headers in a thead and use no align attributes" do
