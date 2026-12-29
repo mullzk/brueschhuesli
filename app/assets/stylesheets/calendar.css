@@ -86,8 +86,8 @@ a.calendar__cell:hover {
 .calendar__cell--occupied {
   background-image: repeating-linear-gradient(
     135deg,
-    transparent 0 6px,
-    var(--line) 6px 8px
+    transparent 0 4px,
+    var(--line) 4px 6px
   );
 }
 
