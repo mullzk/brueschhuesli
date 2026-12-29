@@ -25,6 +25,7 @@ class LogEntriesController < ApplicationController
     was_closed = !logbook_sidebar.open?
     @new_entry.save!
     keep_logbook_closed_after(@new_entry.id) if was_closed
+    notify_next_visitor
     redirect_to_logbook page: LogbookPage.new(1)
   end
 
@@ -54,6 +55,22 @@ class LogEntriesController < ApplicationController
     @new_entry = LogEntry.new(params.expect(log_entry: %i[text kind author_name]))
     @new_entry.user = current_user
     @new_entry.author_name = current_user.name unless current_user.shared_account?
+  end
+
+  def notify_next_visitor
+    next_visitor = Reservation.next_visit&.user
+    return if next_visitor.nil? || next_visitor == current_user
+
+    deliver_new_entry_to(next_visitor)
+  end
+
+  # The entry is already saved, so an error page would only invite to write it again.
+  def deliver_new_entry_to(recipient)
+    LogbookMailer.new_entry(@new_entry, recipient: recipient).deliver_now
+  rescue StandardError => e
+    Rails.logger.error(
+      "Logbook mail failed: entry_id=#{@new_entry.id} user_id=#{recipient.id} error=#{e.class}: #{e.message}"
+    )
   end
 
   def reject_invalid_entry

@@ -55,6 +55,7 @@ Three models: `Reservation` (cabin booking), `User` (owner/co-owner/guest) and `
   - Author names are stored as text, so entries outlive their user. The house login writes under the name of the ongoing reservation (`User#logbook_name`).
   - `LogEntry.current` decides what the calendar sidebar shows: all open actions plus the five newest infos of the last 180 days. Nothing is archived; `/logbuch` lists everything and is the only place to edit and delete.
   - The `logbook_seen` cookie holds the newest entry id at the time the sidebar was closed. It is written by `LogbookVisibility`; `logbook_sidebar_controller.js` only deletes it when the sidebar is opened.
+  - Every new entry mails the user of `Reservation.next_visit`, unless that user is logged in as its author. The mail is sent synchronously; a failed delivery is logged and never affects the entry.
 
 ## Frontend
 
