@@ -41,14 +41,4 @@ class LogEntryTest < ActiveSupport::TestCase
 
     assert_equal [ second, first ], LogEntry.newest_first.to_a
   end
-
-  test "the Swiss clock is one hour ahead of UTC in winter and two in summer" do
-    travel_to Time.utc(2026, 1, 10, 10, 0)
-
-    assert_equal Time.utc(2026, 1, 10, 11, 0), SwissClock.now_as_stored_in_reservations
-
-    travel_to Time.utc(2026, 7, 10, 10, 0)
-
-    assert_equal Time.utc(2026, 7, 10, 12, 0), SwissClock.now_as_stored_in_reservations
-  end
 end

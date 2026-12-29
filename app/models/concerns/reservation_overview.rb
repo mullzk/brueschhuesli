@@ -6,8 +6,8 @@ module ReservationOverview
   MINIMUM_PAST_RESERVATIONS = 5
 
   included do
-    scope :past, -> { where(finish: ..Time.current) }
-    scope :running_or_upcoming, -> { where.not(finish: ..Time.current) }
+    scope :past, -> { where(finish: ..SwissClock.now_as_stored_in_reservations) }
+    scope :running_or_upcoming, -> { where.not(finish: ..SwissClock.now_as_stored_in_reservations) }
   end
 
   class_methods do
@@ -17,11 +17,11 @@ module ReservationOverview
 
       own.running_or_upcoming
          .or(own.where(id: latest_past_ids))
-         .or(reservations_for_user_in_year(user, Date.current))
+         .or(reservations_for_user_in_year(user, SwissClock.today))
     end
   end
 
   def past?
-    finish <= Time.current
+    finish <= SwissClock.now_as_stored_in_reservations
   end
 end

@@ -46,15 +46,33 @@ class ReservationControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
-  # Verifies the Date.current/Time.current injection: with time frozen, new
-  # prefills the native datetime-local field with the current date.
-  test "new defaults to the current date" do
-    travel_to Time.zone.local(2021, 7, 15, 10) do
+  test "new defaults to the current Swiss date and hour" do
+    travel_to Time.utc(2026, 12, 29, 23, 26) do
       login_as_user
       get new_reservation_path
 
       assert_response :success
-      assert_select "input[type=datetime-local][name='reservation[start]'][value^='2021-07-15']"
+      assert_select "input[type=datetime-local][name='reservation[start]'][value^='2026-12-30T00:00']"
+    end
+  end
+
+  test "index marks the Swiss date as today shortly after midnight" do
+    travel_to Time.utc(2026, 12, 29, 23, 26) do
+      login_as_user
+      get "/"
+
+      assert_select ".calendar__cell--today", count: 1
+      assert_select ".calendar__cell--today[href*='2026-12-30']"
+    end
+  end
+
+  test "index starts with the new month shortly after Swiss midnight" do
+    travel_to Time.utc(2026, 7, 31, 22, 30) do
+      login_as_user
+      get "/"
+
+      assert_select "h2", text: /August 2026/
+      assert_select "h2", text: /Juli 2026/, count: 0
     end
   end
 

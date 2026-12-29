@@ -8,4 +8,8 @@ module SwissClock
   def self.now_as_stored_in_reservations
     Time.current.in_time_zone(ZONE).time
   end
+
+  def self.today
+    now_as_stored_in_reservations.to_date
+  end
 end

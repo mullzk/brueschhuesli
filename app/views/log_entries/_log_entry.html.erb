@@ -10,9 +10,9 @@
     <div class="log-entry__text"><%= entry.text %></div>
     <div class="log-entry__meta">
       <span class="log-entry__kind"><%= entry.kind_label %></span>
-      <span><%= entry.author_name %> · <%= logbook_date(entry.created_at) %></span>
+      <span><%= entry.author_name %> · <%= swiss_date(entry.created_at) %></span>
       <% if entry.done? %>
-        <span>erledigt: <%= entry.done_by_name %> · <%= logbook_date(entry.done_at) %></span>
+        <span>erledigt: <%= entry.done_by_name %> · <%= swiss_date(entry.done_at) %></span>
       <% end %>
     </div>
   </div>
