@@ -8,6 +8,7 @@ class ReservationsController < ApplicationController
   def index
     @listed_month = parse_date_param
     @months = (0..2).map { |i| CalendarMonth.for(@listed_month.beginning_of_month + i.months) }
+    @sidebar = logbook_sidebar
   end
 
   def month
@@ -47,7 +48,7 @@ class ReservationsController < ApplicationController
   def create
     @reservation = Reservation.new(reservation_params)
     if @reservation.save
-      flash[:notice] = "Reservation wurde gespeichert"
+      flash[:notice] = saved_notice(@reservation)
       redirect_to action: "index", date: @reservation.start
     else
       render :new, status: :unprocessable_content
@@ -71,6 +72,13 @@ class ReservationsController < ApplicationController
   end
 
   private
+
+  def saved_notice(reservation)
+    own_next_visit = reservation.user == current_user && reservation == Reservation.next_visit
+    return "Reservation wurde gespeichert" unless own_next_visit && LogEntry.open_actions.exists?
+
+    "Reservation wurde gespeichert. Im Logbuch gibt es offene Todos für diesen Besuch."
+  end
 
   def require_reservation_manager
     deny_access unless current_user.may_reserve?

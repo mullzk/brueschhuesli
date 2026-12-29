@@ -1,0 +1,25 @@
+<%= turbo_frame_tag LogbookSidebar::FRAME_ID, class: "logbook__frame" do %>
+  <%= render "log_entries/open_count_update" %>
+  <div class="logbook__head">
+    <h2>Logbuch</h2>
+    <%= button_to "×", logbook_sidebar_path, method: :patch, params: { seen_id: @sidebar.newest_id }, class: "logbook__close", title: "Logbuch zuklappen", aria: { label: "Logbuch zuklappen" }, form: { data: { action: "turbo:submit-end->logbook-sidebar#close" } } %>
+  </div>
+  <div class="logbook__body">
+    <% unless @sidebar.next_visit_is_own? && @sidebar.entries.empty? %>
+      <p class="logbook__next">
+        <% if @sidebar.next_visit.nil? %>
+          Keine kommende Reservation.
+        <% elsif @sidebar.next_visit_is_own? %>
+          <strong>Du bist als Nächstes im Brüschhüsli</strong> (<%= l(@sidebar.next_visit.start, format: :day_month) %>).
+          <% if @sidebar.entries.any?(&:action?) %>
+            Bitte offene Todos beachten.
+          <% end %>
+        <% else %>
+          Als Nächstes im Haus: <strong><%= @sidebar.next_visit.user.name %></strong> (<%= l(@sidebar.next_visit.start, format: :day_month) %>)
+        <% end %>
+      </p>
+    <% end %>
+    <%= render "log_entries/form", entry: @new_entry || blank_log_entry %>
+    <%= render "log_entries/list", entries: @sidebar.entries, editable: false %>
+  </div>
+<% end %>

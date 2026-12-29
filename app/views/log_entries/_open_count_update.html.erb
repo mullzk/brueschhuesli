@@ -1,0 +1,3 @@
+<% if turbo_frame_request? %>
+  <%= turbo_stream.update LogbookHelper::OPEN_COUNT_ID, open_log_action_count.to_s %>
+<% end %>

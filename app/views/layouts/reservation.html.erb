@@ -7,22 +7,24 @@
 
   <link rel="shortcut icon" type="image/x-icon" href="/favicon.ico">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-    <%= stylesheet_link_tag "base", "layout", "form", "calendar", "duration", "reservation", "overlay", "users", "abrechnung", "stacked-table", "authentication", "passkeys", "state", media: "all" %>
+    <%= stylesheet_link_tag "base", "layout", "form", "calendar", "logbook", "duration", "reservation", "overlay", "users", "abrechnung", "stacked-table", "authentication", "passkeys", "state", media: "all" %>
     <%= javascript_importmap_tags %>
 
 </head>
-<body id="brueschhuesli-app">
+<body id="brueschhuesli-app" data-controller="logbook-sidebar">
   <%= render "shared/icon_sprite" %>
 
-  <header class="site-header" data-controller="navbar-toggle">
+  <header class="site-header" data-controller="navbar-toggle" data-logbook-sidebar-target="header">
     <nav class="site-nav">
       <a class="site-nav__brand" href="/">Brüschhüsli</a>
       <% if authenticated? %>
+      <%= yield :title_bar_action %>
       <button class="site-nav__toggle" type="button" aria-expanded="false" aria-label="Navigation umschalten" data-navbar-toggle-target="button" data-action="click->navbar-toggle#toggle">
         <span class="site-nav__toggle-icon"></span>
       </button>
       <ul class="site-nav__menu" data-navbar-toggle-target="menu">
         <li><%= link_to "Reservationen", root_path, class: "site-nav__link" %></li>
+        <li><%= link_to log_entries_path, class: "site-nav__link" do %>Logbuch <span id="<%= LogbookHelper::OPEN_COUNT_ID %>" class="site-nav__badge" title="Offene Todos"><%= open_log_action_count %></span><% end %></li>
         <% if current_user.may_see_billing? %>
         <li><%= link_to "Abrechnung", abrechnung_jahresstatistik_path, class: "site-nav__link" %></li>
         <% end %>

@@ -1,15 +1,28 @@
-<div data-controller="calendar" data-action="scroll@window->calendar#onScroll" data-calendar-new-url-value="<%= new_reservation_path %>">
-  <div class="cal-toolbar">
-    <%= link_to "‹ Früher", { controller: "reservations", action: "index", date: (@months.first.first_of_month - 1.month) }, class: "cal-toolbar__btn", data: { action: "click->calendar#earlier" } -%>
-    <button type="button" class="cal-toolbar__btn cal-toolbar__today" data-calendar-target="today" data-action="click->calendar#today" hidden>Heute</button>
-  </div>
+<% content_for :title_bar_action do %>
+  <button type="button" class="logbook-opener logbook-opener--bar" title="Logbuch öffnen" aria-label="Logbuch öffnen" data-action="logbook-sidebar#open">Logbuch</button>
+<% end %>
 
-  <div class="page-row" id="reservationskalender" data-calendar-target="months">
-    <%= render partial: "month", collection: @months, as: :month %>
-  </div>
+<div class="calendar-page">
+  <%= tag.aside class: "logbook", hidden: !@sidebar.open?, aria: { label: "Logbuch" }, data: { logbook_sidebar_target: "sidebar" } do %>
+    <%= render template: "logbook_sidebars/show" %>
+    <a class="logbook__to-calendar" href="#reservationskalender">↓ Zum Kalender</a>
+  <% end %>
 
-  <div id="loadinghint" data-calendar-target="hint">lädt …</div>
+  <div class="calendar-page__calendar" data-controller="calendar" data-action="scroll@window->calendar#onScroll" data-calendar-new-url-value="<%= new_reservation_path %>">
+    <div class="cal-toolbar">
+      <%= link_to "‹ Früher", { controller: "reservations", action: "index", date: (@months.first.first_of_month - 1.month) }, class: "cal-toolbar__btn", data: { action: "click->calendar#earlier" } -%>
+      <button type="button" class="cal-toolbar__btn cal-toolbar__today" data-calendar-target="today" data-action="click->calendar#today" hidden>Heute</button>
+    </div>
+
+    <div class="page-row" id="reservationskalender" data-calendar-target="months">
+      <%= render partial: "month", collection: @months, as: :month %>
+    </div>
+
+    <div id="loadinghint" data-calendar-target="hint">lädt …</div>
+  </div>
 </div>
+
+<button type="button" class="logbook-opener logbook-opener--edge" title="Logbuch öffnen" aria-label="Logbuch öffnen" data-action="logbook-sidebar#open">Logbuch</button>
 
 <div class="overlay" data-controller="overlay" data-action="keydown@window->overlay#closeOnEscape click->overlay#closeOnBackdrop" hidden>
   <%= turbo_frame_tag "modal", class: "overlay__sheet", data: { overlay_target: "frame" } %>
