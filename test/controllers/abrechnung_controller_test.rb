@@ -110,15 +110,25 @@ class AbrechnungControllerTest < ActionDispatch::IntegrationTest
     assert_select "table.nutzungen > tfoot > tr > td", text: "Total 1 Reservation"
   end
 
-  # Verifies the Date.current injection in extract_year: with no params and time
-  # frozen, jahresstatistik defaults to the current year (shown in the filename).
-  test "jahresstatistik without params uses the current year" do
-    travel_to Time.zone.local(2021, 7, 15) do
+  test "jahresstatistik without params uses the current Swiss year" do
+    travel_to Time.utc(2020, 12, 31, 23, 30) do
       login_as_user
       get "/abrechnung/jahresstatistik.xlsx"
 
       assert_response :success
       assert_match "2021", response.headers["Content-Disposition"]
+    end
+  end
+
+  test "the reports are dated with the Swiss date" do
+    travel_to Time.utc(2026, 12, 29, 23, 26) do
+      login_as_user
+
+      [ abrechnung_jahresstatistik_path, abrechnung_detailliste_path, abrechnung_benutzer_path(id: @user.id) ].each do |path|
+        get path
+
+        assert_match "DB-Stand vom 30.12.2026", response.body
+      end
     end
   end
 end

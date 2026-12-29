@@ -12,6 +12,9 @@ de:
       default: "%d.%m.%Y"
       long: "%A, %d. %B %Y"
       month_year: "%B %Y"
+  time:
+    formats:
+      day_month: "%-d. %B"
   errors:
     format: "%{attribute} %{message}"
     messages:
@@ -45,3 +48,7 @@ de:
         finish: Bis
         type_of_reservation: Reservations-Typ
         comment: Kommentar
+      log_entry:
+        author_name: Name
+        kind: Art
+        text: Text

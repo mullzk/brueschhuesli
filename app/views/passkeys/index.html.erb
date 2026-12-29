@@ -22,8 +22,8 @@
           <%= form.submit "Umbenennen" %>
         <% end %>
         <p class="passkey-list__dates">
-          Erstellt: <%= passkey.created_at.strftime("%d.%m.%Y") %><br>
-          Zuletzt verwendet: <%= passkey.last_used_at&.strftime("%d.%m.%Y") || "noch nie" %>
+          Erstellt: <%= swiss_date(passkey.created_at) %><br>
+          Zuletzt verwendet: <%= passkey.last_used_at ? swiss_date(passkey.last_used_at) : "noch nie" %>
         </p>
         <%= link_to icon(:delete), passkey_path(passkey), class: "icon-btn icon-btn--danger", title: "Entfernen", aria: { label: "#{passkey.nickname} entfernen" }, data: { turbo_method: :delete, turbo_confirm: "Passkey „#{passkey.nickname}“ wirklich entfernen? Er bleibt auf dem Gerät bzw. im Schlüsselbund gespeichert und muss dort separat gelöscht werden." } %>
       </li>

@@ -10,7 +10,20 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_27_210000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_100000) do
+  create_table "log_entries", charset: "utf8mb4", collation: "utf8mb4_uca1400_ai_ci", force: :cascade do |t|
+    t.bigint "user_id"
+    t.string "kind", null: false
+    t.string "text", limit: 500, null: false
+    t.string "author_name", null: false
+    t.datetime "done_at"
+    t.string "done_by_name"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_at"], name: "index_log_entries_on_created_at"
+    t.index ["user_id"], name: "index_log_entries_on_user_id"
+  end
+
   create_table "passkeys", charset: "utf8mb4", collation: "utf8mb4_uca1400_ai_ci", force: :cascade do |t|
     t.bigint "user_id", null: false
     t.string "external_id", null: false, collation: "utf8mb4_bin"
@@ -66,6 +79,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_27_210000) do
     t.index ["webauthn_id"], name: "index_users_on_webauthn_id", unique: true
   end
 
+  add_foreign_key "log_entries", "users", on_delete: :nullify
   add_foreign_key "passkeys", "users"
   add_foreign_key "reservations", "users"
   add_foreign_key "sessions", "users"

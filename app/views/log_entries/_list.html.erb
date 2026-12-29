@@ -1,0 +1,13 @@
+<% if entries.empty? %>
+  <p class="log-list__empty">Keine Einträge.</p>
+<% else %>
+  <ul class="log-list">
+    <% entries.each do |entry| %>
+      <% if entry == @edited_entry %>
+        <%= render "log_entries/edit_form", entry: @edited_entry %>
+      <% else %>
+        <%= render "log_entries/log_entry", entry: entry, editable: editable %>
+      <% end %>
+    <% end %>
+  </ul>
+<% end %>

@@ -1,0 +1,7 @@
+<% if entry.errors.any? %>
+  <ul class="log-form__errors" role="alert">
+    <% entry.errors.full_messages.each do |message| %>
+      <li><%= message %></li>
+    <% end %>
+  </ul>
+<% end %>

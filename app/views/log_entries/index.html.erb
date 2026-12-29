@@ -1,0 +1,18 @@
+<h1>Logbuch</h1>
+
+<%= turbo_frame_tag "logbook_page", class: "logbook-page" do %>
+  <%= render "log_entries/open_count_update" %>
+  <%= render "log_entries/form", entry: @new_entry || blank_log_entry %>
+  <%= render "log_entries/list", entries: @page.entries, editable: true %>
+
+  <% if @page.newer || @page.older %>
+    <nav class="logbook-page__pagination" aria-label="Seiten">
+      <% if @page.newer %>
+        <%= link_to "‹ Neuere", log_entries_path(page: @page.newer), class: "button-secondary", data: { turbo_frame: "_top" } %>
+      <% end %>
+      <% if @page.older %>
+        <%= link_to "Ältere ›", log_entries_path(page: @page.older), class: "button-secondary", data: { turbo_frame: "_top" } %>
+      <% end %>
+    </nav>
+  <% end %>
+<% end %>

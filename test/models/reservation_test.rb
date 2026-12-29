@@ -334,16 +334,16 @@ class ReservationTest < ActiveSupport::TestCase
     assert_includes reversed, r
   end
 
-  test "a reservation is past from the moment it finishes" do
+  test "a reservation is past from the moment it finishes on the Swiss clock" do
     reservation = create(:reservation, user: @user, start: at("2026-06-14 10:00"), finish: at("2026-06-15 12:00"))
 
-    travel_to(at("2026-06-15 11:59")) do
+    travel_to(Time.utc(2026, 6, 15, 9, 59)) do
       assert_not reservation.past?
       assert_equal [ reservation ], Reservation.running_or_upcoming.to_a
       assert_empty Reservation.past
     end
 
-    travel_to(at("2026-06-15 12:00")) do
+    travel_to(Time.utc(2026, 6, 15, 10, 0)) do
       assert_predicate reservation, :past?
       assert_empty Reservation.running_or_upcoming
       assert_equal [ reservation ], Reservation.past.to_a

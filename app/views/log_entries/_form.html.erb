@@ -1,0 +1,9 @@
+<%= form_with model: entry, class: [ "log-form", { "log-form--named": current_user.shared_account? } ] do |form| %>
+  <%= render "log_entries/errors", entry: entry %>
+  <%= form.text_field :text, class: "log-form__text", placeholder: "Neuer Eintrag …", maxlength: LogEntry::MAX_TEXT_LENGTH, required: true, autocomplete: "off", aria: { label: "Neuer Eintrag" } %>
+  <% if current_user.shared_account? %>
+    <%= form.text_field :author_name, class: "log-form__name", placeholder: "Name", maxlength: 255, required: true, autocomplete: "off", aria: { label: "Name" } %>
+  <% end %>
+  <%= form.select :kind, log_kind_options, {}, aria: { label: "Art" } %>
+  <%= form.button "+", type: "submit", name: nil, class: "log-form__submit", title: "Eintragen", aria: { label: "Eintragen" } %>
+<% end %>

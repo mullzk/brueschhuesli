@@ -8,6 +8,11 @@ Rails.application.routes.draw do
 
   resources "reservations"
 
+  resource :logbook_sidebar, only: %i[show update], path: "logbuch/sidebar"
+  resources :log_entries, path: "logbuch", except: %i[new show] do
+    resource :completion, only: %i[create destroy], module: :log_entries
+  end
+
   resource :session, only: %i[new create destroy]
   # Keep the old login URL working for existing bookmarks.
   get "login/login", to: redirect("/session/new")
