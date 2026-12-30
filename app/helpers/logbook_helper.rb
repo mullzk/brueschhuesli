@@ -10,8 +10,4 @@ module LogbookHelper
   def blank_log_entry
     LogEntry.new(author_name: current_user.logbook_name)
   end
-
-  def log_kind_options
-    LogEntry::KIND_LABELS.invert.to_a
-  end
 end

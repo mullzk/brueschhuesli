@@ -30,7 +30,7 @@ class LogEntriesController < ApplicationController
   end
 
   def update
-    if @log_entry.update(params.expect(log_entry: %i[text kind]))
+    if @log_entry.update(params.expect(log_entry: %i[text]))
       redirect_to_logbook page: LogbookPage.containing(@log_entry)
     else
       @edited_entry = @log_entry
@@ -52,7 +52,8 @@ class LogEntriesController < ApplicationController
   end
 
   def set_new_entry
-    @new_entry = LogEntry.new(params.expect(log_entry: %i[text kind author_name]))
+    @new_entry = LogEntry.new(params.expect(log_entry: %i[text author_name]))
+    @new_entry.kind = :action
     @new_entry.user = current_user
     @new_entry.author_name = current_user.name unless current_user.shared_account?
   end
