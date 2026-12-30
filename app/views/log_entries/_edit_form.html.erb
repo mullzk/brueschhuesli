@@ -2,7 +2,6 @@
   <%= form_with model: entry, class: "log-form log-form--edit" do |form| %>
     <%= render "log_entries/errors", entry: entry %>
     <%= form.text_field :text, id: dom_id(entry, :text), class: "log-form__text", maxlength: LogEntry::MAX_TEXT_LENGTH, required: true, autocomplete: "off", aria: { label: "Text" } %>
-    <%= form.select :kind, log_kind_options, {}, id: dom_id(entry, :kind), aria: { label: "Art" } %>
     <%= form.button "Speichern", type: "submit", name: nil, class: "log-form__submit" %>
     <%= link_to "Abbrechen", log_entries_path(page: LogbookPage.containing(entry).number) %>
   <% end %>

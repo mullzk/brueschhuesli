@@ -256,24 +256,26 @@ class LogbookSystemSpecTest < ApplicationSystemTestCase
     assert_no_button "Logbuch öffnen"
   end
 
-  test "text, kind and button of a new entry are equally high" do
+  test "text and button of a new entry are equally high" do
     sign_in_as
 
-    fields = [ "input[name='log_entry[text]']", "select[name='log_entry[kind]']", "[title='Eintragen']" ]
+    fields = [ "input[name='log_entry[text]']", "[title='Eintragen']" ]
     heights = fields.map { |field| box("aside.logbook #{field}")["height"].round }
 
     assert_equal 1, heights.uniq.size, "heights: #{heights}"
   end
 
-  test "the house login gets a second line for name, kind and button" do
+  test "the house login gets a line for the name above text and button" do
     sign_in_to_house(create(:user, name: "haus", role: :shared_account, password: HOUSE_TOKEN))
 
+    name = box("aside.logbook input[name='log_entry[author_name]']")
     text = box("aside.logbook input[name='log_entry[text]']")
-    fields = [ "input[name='log_entry[author_name]']", "select[name='log_entry[kind]']", "[title='Eintragen']" ]
-    second_line = fields.map { |field| box("aside.logbook #{field}") }
+    button = box("aside.logbook [title='Eintragen']")
 
-    second_line.each { |field| assert_operator field["top"], :>=, text["bottom"] }
-    second_line.each_cons(2) { |left, right| assert_operator left["right"], :<=, right["left"] }
+    assert_operator name["bottom"], :<=, text["top"]
+    assert_operator text["right"], :<=, button["left"]
+    assert_in_delta text["top"], button["top"], 1
+    assert_in_delta name["right"], button["right"], 1
   end
 
   private
@@ -295,9 +297,8 @@ class LogbookSystemSpecTest < ApplicationSystemTestCase
     assert_no_selector "aside.logbook"
   end
 
-  def write_entry(text, kind: "Todo")
+  def write_entry(text)
     fill_in "log_entry[text]", with: text
-    select kind, from: "log_entry[kind]"
     click_button "Eintragen"
   end
 

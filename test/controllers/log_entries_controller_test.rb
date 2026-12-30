@@ -10,7 +10,7 @@ class LogEntriesControllerTest < ActionDispatch::IntegrationTest
   test "changes made in the sidebar lead back to the sidebar" do
     entry = create(:log_entry)
 
-    post log_entries_path, params: { log_entry: { text: "Tee fehlt", kind: "info" } }, headers: SIDEBAR
+    post log_entries_path, params: { log_entry: { text: "Tee fehlt" } }, headers: SIDEBAR
 
     assert_redirected_to logbook_sidebar_path
 
@@ -57,7 +57,7 @@ class LogEntriesControllerTest < ActionDispatch::IntegrationTest
   test "rejected input is shown again with an explanation" do
     entry = create(:log_entry)
 
-    post log_entries_path, params: { log_entry: { text: " ", kind: "action" } }, headers: SIDEBAR
+    post log_entries_path, params: { log_entry: { text: " " } }, headers: SIDEBAR
 
     assert_response :unprocessable_content
     assert_select "turbo-frame#logbook_sidebar .log-form__errors", text: /Text muss ausgefüllt werden/
@@ -93,11 +93,22 @@ class LogEntriesControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to log_entries_path
   end
 
-  test "an unknown kind is rejected" do
-    post log_entries_path, params: { log_entry: { text: "Honig fehlt", kind: "gossip" } }
+  test "checking off and reopening lead back to the page the entry was on" do
+    40.times { |age| create(:log_entry, created_at: age.hours.ago) }
+    oldest = create(:log_entry, created_at: 1.year.ago)
+    newest = LogEntry.newest_first.first
 
-    assert_response :unprocessable_content
-    assert_equal 0, LogEntry.count
+    post log_entry_completion_path(newest)
+
+    assert_redirected_to log_entries_path
+
+    delete log_entry_completion_path(newest)
+
+    assert_redirected_to log_entries_path(page: 2)
+
+    post log_entry_completion_path(oldest)
+
+    assert_redirected_to log_entries_path(page: 2)
   end
 
   test "an odd page number shows an existing page" do
@@ -121,7 +132,7 @@ class LogEntriesControllerTest < ActionDispatch::IntegrationTest
     cookies[:logbook_seen] = "0"
     create(:log_entry, text: "Von jemand anderem")
 
-    post log_entries_path, params: { log_entry: { text: "Eigener", kind: "action" } }
+    post log_entries_path, params: { log_entry: { text: "Eigener" } }
 
     assert_equal "0", cookies[:logbook_seen]
 
