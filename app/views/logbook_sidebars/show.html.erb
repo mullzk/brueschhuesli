@@ -12,7 +12,7 @@
         <% elsif @sidebar.next_visit_is_own? %>
           <strong>Du bist als Nächstes im Brüschhüsli</strong> (<%= l(@sidebar.next_visit.start, format: :day_month) %>).
           <% if @sidebar.entries.any?(&:action?) %>
-            Bitte offene Todos beachten.
+            Bitte offene Todos beachten und - falls erledigt - abhaken.
           <% end %>
         <% else %>
           Als Nächstes im Haus: <strong><%= @sidebar.next_visit.user.name %></strong> (<%= l(@sidebar.next_visit.start, format: :day_month) %>)
