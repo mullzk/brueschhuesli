@@ -184,7 +184,7 @@
   min-width: 0;
 }
 
-.log-form--named .log-form__text,
+.log-form__name,
 .log-form--edit .log-form__text,
 .log-form__errors {
   flex-basis: 100%;
@@ -294,17 +294,6 @@
   margin-top: 0.18rem;
   color: var(--muted);
   font-size: 0.75rem;
-}
-
-.log-entry__kind {
-  padding: 0.04rem 0.38rem;
-  border-radius: 5px;
-  background: var(--tint-2);
-  color: var(--accent-d);
-  font-size: 0.64rem;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
 }
 
 .log-entry__actions {

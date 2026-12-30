@@ -63,27 +63,34 @@ class LogbookControllerSpecTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "the logbook page lists open, done and outdated entries, newest first" do
+  test "the logbook page lists open actions first, then infos and done actions, each newest first" do
     create(:log_entry, :info, text: "Uralte Info", created_at: 3.years.ago)
+    create(:log_entry, :action, text: "Alte offene Aktion", created_at: 2.years.ago)
+    create(:log_entry, :done, text: "Erledigte Aktion", created_at: 3.days.ago)
     create(:log_entry, :action, text: "Offene Aktion", created_at: 2.days.ago)
-    create(:log_entry, :done, text: "Erledigte Aktion", created_at: 1.day.ago)
+    create(:log_entry, :info, text: "Neue Info", created_at: 1.day.ago)
     sign_in("Vera")
 
     get log_entries_path
 
-    assert_equal [ "Erledigte Aktion", "Offene Aktion", "Uralte Info" ], listed_texts
+    assert_equal [ "Offene Aktion", "Alte offene Aktion", "Neue Info", "Erledigte Aktion", "Uralte Info" ], listed_texts
   end
 
-  test "editing and checking off keep an entry in its place" do
+  test "editing keeps an entry in its place, checking off moves it below the open ones" do
     create(:log_entry, text: "Neuer", created_at: 1.day.ago)
-    older = create(:log_entry, text: "Älter", created_at: 2.days.ago)
+    middle = create(:log_entry, text: "Mittlerer", created_at: 2.days.ago)
+    create(:log_entry, text: "Älter", created_at: 3.days.ago)
     sign_in("Vera")
 
-    patch log_entry_path(older), params: { log_entry: { text: "Älter, korrigiert" } }
-    post log_entry_completion_path(older)
+    patch log_entry_path(middle), params: { log_entry: { text: "Korrigiert" } }
     get log_entries_path
 
-    assert_equal [ "Neuer", "Älter, korrigiert" ], listed_texts
+    assert_equal %w[Neuer Korrigiert Älter], listed_texts
+
+    post log_entry_completion_path(middle)
+    get log_entries_path
+
+    assert_equal %w[Neuer Älter Korrigiert], listed_texts
   end
 
   test "the logbook page shows 40 entries at a time" do
@@ -146,13 +153,13 @@ class LogbookControllerSpecTest < ActionDispatch::IntegrationTest
     assert_nil info.reload.done_at
   end
 
-  test "editing changes text and kind but not the author" do
-    entry = create(:log_entry, :action, author_name: "Vera")
+  test "editing changes the text but not the author" do
+    entry = create(:log_entry, author_name: "Vera")
     sign_in("Haus", role: :shared_account)
 
-    patch log_entry_path(entry), params: { log_entry: { text: "Honig ist da", kind: "info", author_name: "Roman" } }
+    patch log_entry_path(entry), params: { log_entry: { text: "Honig ist da", author_name: "Roman" } }
 
-    assert_equal [ "Honig ist da", "info", "Vera" ], entry.reload.values_at(:text, :kind, :author_name)
+    assert_equal [ "Honig ist da", "Vera" ], entry.reload.values_at(:text, :author_name)
   end
 
   test "an invalid edit is rejected" do
@@ -300,13 +307,18 @@ class LogbookControllerSpecTest < ActionDispatch::IntegrationTest
     assert_select ".logbook__next", count: 0
   end
 
-  test "a new entry is an info unless chosen otherwise" do
+  test "every new entry is an action and its kind is neither offered nor shown" do
     sign_in("Vera")
+    write_entry("Honig fehlt")
 
-    get root_path
+    assert_predicate LogEntry.sole, :action?
 
-    assert_select "aside.logbook select option", text: "Todo"
-    assert_select "aside.logbook select option[selected]", count: 1, text: "Info"
+    [ root_path, log_entries_path, edit_log_entry_path(LogEntry.sole) ].each do |page|
+      get page
+
+      assert_select "[name='log_entry[kind]']", count: 0
+      assert_select ".log-entry", text: /Todo|Info/, count: 0
+    end
   end
 
   test "texts and names are never rendered as markup" do
@@ -404,8 +416,8 @@ class LogbookControllerSpecTest < ActionDispatch::IntegrationTest
     user
   end
 
-  def write_entry(text, kind: "action", **attributes)
-    post log_entries_path, params: { log_entry: { text: text, kind: kind, **attributes } }
+  def write_entry(text, **attributes)
+    post log_entries_path, params: { log_entry: { text: text, **attributes } }
   end
 
   def reserve_for(user)

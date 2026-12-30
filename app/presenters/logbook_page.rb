@@ -5,9 +5,13 @@ class LogbookPage
 
   attr_reader :number
 
+  def self.open_actions_first
+    LogEntry.order(Arel.sql("(log_entries.kind = 'action' AND log_entries.done_at IS NULL) DESC")).newest_first
+  end
+
   def self.containing(entry)
-    newer_entries = LogEntry.newest_first.pluck(:id).index(entry.id).to_i
-    new(newer_entries.div(PER_PAGE) + 1)
+    preceding_entries = open_actions_first.pluck(:id).index(entry.id).to_i
+    new(preceding_entries.div(PER_PAGE) + 1)
   end
 
   def initialize(number)
@@ -16,7 +20,7 @@ class LogbookPage
   end
 
   def entries
-    LogEntry.newest_first.offset((number - 1) * PER_PAGE).limit(PER_PAGE)
+    self.class.open_actions_first.offset((number - 1) * PER_PAGE).limit(PER_PAGE)
   end
 
   def newer

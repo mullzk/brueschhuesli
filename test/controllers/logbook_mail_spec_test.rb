@@ -9,29 +9,25 @@ class LogbookMailSpecTest < ActionDispatch::IntegrationTest
     ActionMailer::Base.deliveries.clear
   end
 
-  test "every new action and every new info sends one mail to the next visitor" do
+  test "every new entry sends one mail to the next visitor" do
     reserve_for(create(:user, email: "later@example.com"), from: "2026-07-20 12:00", to: "2026-07-21 12:00")
     reserve_for(create(:user, email: "next@example.com"), from: "2026-07-12 12:00", to: "2026-07-13 12:00")
     sign_in("Roman")
 
-    %w[action info].each do |kind|
-      ActionMailer::Base.deliveries.clear
-      write_entry("Honig fehlt", kind: kind)
+    write_entry("Honig fehlt")
 
-      assert_equal [ [ "next@example.com" ] ], recipients
-    end
+    assert_equal [ [ "next@example.com" ] ], recipients
   end
 
-  test "the mail contains kind, text and author and links to the logbook" do
+  test "the mail contains text and author and links to the logbook" do
     reserve_for(create(:user), from: "2026-07-12 12:00", to: "2026-07-13 12:00")
     sign_in("Roman")
 
-    { "action" => "Todo", "info" => "Info" }.each do |kind, label|
-      write_entry("Honig fehlt", kind: kind)
+    write_entry("Honig fehlt")
 
-      mail_bodies.each do |body|
-        [ label, "Honig fehlt", "Roman", log_entries_url ].each { |part| assert_includes body, part }
-      end
+    mail_bodies.each do |body|
+      [ "Honig fehlt", "Roman", log_entries_url ].each { |part| assert_includes body, part }
+      assert_no_match(/Todo|Info/, body)
     end
   end
 
@@ -160,8 +156,8 @@ class LogbookMailSpecTest < ActionDispatch::IntegrationTest
     create(:reservation, user: user, start: at(from), finish: at(to), **)
   end
 
-  def write_entry(text, kind: "action", **attributes)
-    post log_entries_path, params: { log_entry: { text: text, kind: kind, **attributes } }
+  def write_entry(text, **attributes)
+    post log_entries_path, params: { log_entry: { text: text, **attributes } }
   end
 
   def recipients
